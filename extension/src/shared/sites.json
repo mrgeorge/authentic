@@ -1,0 +1,14 @@
+{
+  "about": "Sites with an adapter, one switch each (\"also\" lists the same site's other domains): labelling is on by default there (each can be switched off in the options page). The shareable build's manifest runs the content script on these only (build.mjs reads this file); other sites need the user to grant access, one at a time (from the popup, or added in the options page) or all at once with \"All others\" in the options page.",
+  "sites": [
+    { "site": "facebook.com", "name": "Facebook" },
+    { "site": "github.com", "name": "GitHub" },
+    { "site": "linkedin.com", "name": "LinkedIn" },
+    { "site": "medium.com", "name": "Medium" },
+    { "site": "notion.so", "name": "Notion", "also": ["notion.site"] },
+    { "site": "reddit.com", "name": "Reddit" },
+    { "site": "substack.com", "name": "Substack" },
+    { "site": "threads.com", "name": "Threads", "also": ["threads.net"] },
+    { "site": "x.com", "name": "X", "also": ["twitter.com"] }
+  ]
+}

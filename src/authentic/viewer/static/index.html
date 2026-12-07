@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>authentic viewer</title>
+<link rel="stylesheet" href="/static/viewer.css">
+</head>
+<body>
+<header id="bar">
+  <div class="row">
+    <strong class="brand">authentic viewer</strong>
+    <label>Set <select id="set"></select></label>
+    <span class="runs" id="runs"></span>
+    <select id="addrun" title="Add a run"><option value="">+ run</option></select>
+    <span class="seg" id="mode">
+      <button data-mode="split" class="on" title="Side by side (s)">Split</button><button data-mode="single" title="One text, switch overlays (s, then 1-9)">Single</button>
+    </span>
+    <span class="seg" id="view">
+      <button data-view="spans" class="on" title="The server's smoothed spans, as the extension highlights them (h)">Spans</button><button data-view="heat" title="Each word shaded by the token head's P(not human), unsmoothed (h)">Heat</button>
+    </span>
+    <span class="spacer"></span>
+    <span id="jobs" class="muted"></span>
+  </div>
+  <div class="row filters" id="filters"></div>
+  <div class="row nav">
+    <button id="prev" title="Previous (← or k)">‹ Prev</button>
+    <span id="pos" class="pos">–</span>
+    <button id="next" title="Next (→ or j)">Next ›</button>
+    <button id="random" title="Random (r)">Random</button>
+    <input id="jump" placeholder="jump to id or #position" size="28">
+    <span id="summary" class="muted"></span>
+    <span class="spacer"></span>
+    <button id="scoreall" title="Score every filtered example that the chosen runs haven't scored">Score filtered…</button>
+  </div>
+</header>
+
+<main id="main">
+  <section id="head"></section>
+  <section id="lanes"></section>
+  <section id="extra"></section>
+</main>
+
+<template id="help">
+  <p class="muted">Keys: ← → (or k j) previous and next, r random, s split or single view, h spans or heat, 1–9 pick the overlay in single view,
+  n write a note, Esc leave the note.</p>
+</template>
+<script src="/static/viewer.js"></script>
+</body>
+</html>

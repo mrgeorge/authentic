@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture: feed (2026 markup)</title>
+<!-- Synthetic page shaped like the professional-network feed's current markup: hashed class names, posts as
+     role="listitem" with a componentkey, text in data-testid="expandable-text-box" clamped by CSS with a "more"
+     button inside it, and comments nested in the post (each with its own name link, holding a column of name
+     row and headline). All names and text are invented for testing. -->
+<style>
+  body { margin: 0; background: #f4f2ee; font: 15px/1.45 system-ui, sans-serif; color: #1d1d1d; }
+  .x1a { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ddd; padding: 12px 24px; font-weight: 600; }
+  .x2b { max-width: 600px; margin: 24px auto; display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+  .x3c { background: #fff; border-radius: 8px; border: 1px solid #e0dfdc; padding: 12px 16px; }
+  .x4d { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .x4e { width: 48px; height: 48px; border-radius: 50%; background: #c9d6df; flex: none; }
+  .x4f { font-weight: 600; margin: 0; } .x4g { color: #666; font-size: 13px; } .x4h { margin-left: auto; color: #666; align-self: flex-start; }
+  .x4c { display: flex; flex-direction: column; }
+  .x4i { flex: none; } .x4j { color: inherit; text-decoration: none; display: flex; } .x4j:hover .x4f { text-decoration: underline; }
+  .x4r { display: flex; flex-direction: row; align-items: center; gap: 4px; } .x4l { margin: 0; color: #666; font-size: 13px; } .x4p { margin: 0; } .x4p a { color: #1d1d1d; font-weight: 600; text-decoration: none; }
+  .x4s { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #666; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #eee; }
+  .x4s img { border-radius: 50%; background: #c9d6df; } .x4t { margin: 0; } .x4t a { color: #1d1d1d; font-weight: 600; text-decoration: none; }
+  .x5a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; }
+  .x5a.x5o { -webkit-line-clamp: unset; display: block; }
+  .x5b { border: none; background: #fff; color: #666; font: inherit; cursor: pointer; float: right; }
+  .x6a { color: #666; font-size: 13px; padding-top: 8px; border-top: 1px solid #eee; margin-top: 8px; }
+  .x7a { margin-top: 8px; padding: 6px 10px; background: #f2f2f2; border-radius: 8px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="x1a" data-testid="primary-nav">Fixture network · Home</div>
+<main class="x9z">
+<div class="x2b" data-testid="mainFeed">
+
+  <div class="x3c" role="listitem" componentkey="expandedurnlifsd_updateV2A1b2C3d4E5f6G7h8I9j0K1L2M3N4FeedType_MAIN_FEED_RELEVANCE">
+    <div class="x4s"><a href="/in/jamie-example/"><img alt="" width="20" height="20"></a> <p class="x4t"><a href="/in/jamie-example/"><span>Jamie Example</span></a> likes this</p></div><div class="x4d"><a class="x4i" href="/in/quinn-sample/" aria-label="View profile"><div class="x4e"></div></a><div><a class="x4j" href="/in/quinn-sample/"><div><div><div class="x4r"><div class="x4m"><p class="x4f">Quinn Sample</p></div><div class="x4k"><p class="x4l"><span>• 2nd</span></p></div></div></div></div></a><div class="x4g">Head of support · 3h</div></div><span class="x4h">···</span></div>
+    <span class="x5a" data-testid="expandable-text-box"><span>Three months ago we stopped closing support tickets with a canned "anything else?" reply. Instead, whoever closes a ticket writes one sentence about what the customer was actually trying to do.</span><br><br><span>The sentences turned out to be more useful than any dashboard we had. Product reads them every Friday. Two of the five features on next quarter's plan came straight from that pile, and one of them was a setting we already had but had buried three menus deep.</span><br><br><span>It costs each person maybe a minute a ticket. I would make the same trade again.</span><button class="x5b" data-testid="expandable-text-button" type="button">… more</button></span>
+    <div class="x6a">212 reactions · 31 comments</div>
+    <div class="x8a" data-testid="CgsIfixture1-commentListFeedType_MAIN_FEED_RELEVANCE">
+      <div class="x7a" role="listitem" componentkey="replaceableComment_urn:li:comment:(activity:7400000000000000001,7400000000000000002)">
+        <div class="x4d"><a class="x4i" href="/in/sam-placeholder/" aria-label="View profile"><div class="x4e"></div></a><a class="x4j" href="/in/sam-placeholder/"><div class="x4c"><div class="x4r"><div class="x4m"><p class="x4f">Sam Placeholder</p></div><div class="x4k"><p class="x4l"><span>• 3rd+</span></p></div></div><div class="x4g">Support lead</div></div></a></div>
+        <span class="x5a" data-testid="expandable-text-box">We tried something similar and the hardest part was getting people to write the sentence when the queue was long. Did you have that problem, and how did you get past it without turning it into another required field that everyone fills with filler text?</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="x3c" role="listitem" componentkey="expandedurnlifsd_updateV2Z9y8X7w6V5u4T3s2R1q0P9o8N7m6FeedType_MAIN_FEED_RELEVANCE">
+    <div class="x4d"><a class="x4i" href="/in/avery-testcase/" aria-label="View profile"><div class="x4e"></div></a><div><a class="x4j" href="/in/avery-testcase/"><div><div><div class="x4r"><div class="x4m"><p class="x4f">Avery Testcase</p></div><div class="x4k"><p class="x4l"><span>• 3rd+</span></p></div></div></div></div></a><div class="x4g">Chief growth officer · 6h</div></div><span class="x4h">···</span></div>
+    <span class="x5a" data-testid="expandable-text-box"><span>In an era defined by constant disruption, the most successful leaders share one defining trait: adaptability. 🌱</span><br><br><span>Adaptability isn't just about reacting to change — it's about anticipating it, embracing it, and turning it into a competitive advantage. Organizations that cultivate adaptive cultures empower their people to experiment, learn from failure, and continuously evolve.</span><br><br><span>Here are three ways to build adaptability into your team: foster psychological safety so people feel comfortable taking risks, invest in continuous learning and development, and celebrate progress over perfection.</span><br><br><span>The future belongs to those who are willing to learn, unlearn, and relearn. Are you ready? 💪 #Leadership #Adaptability #FutureOfWork</span><button class="x5b" data-testid="expandable-text-button" type="button">… more</button></span>
+    <div class="x6a">1,876 reactions · 140 comments</div>
+  </div>
+
+  <div class="x3c" role="listitem" componentkey="expandedurnlifsd_updateV2P0o9I8u7Y6t5R4e3W2q1A2s3D4f5G6FeedType_MAIN_FEED_RELEVANCE">
+    <div class="x4d"><a class="x4i" href="/in/drew-mockup/" aria-label="View profile"><div class="x4e"></div></a><div><a class="x4j" href="/in/drew-mockup/"><div><div><div class="x4r"><div class="x4m"><p class="x4f">Drew Mockup</p></div><div class="x4k"><p class="x4l"><span>• 3rd+</span></p></div></div></div></div></a><div class="x4g">Vice president, member programs</div><p class="x4g x4p">Promoted by <a href="/company/sample-association/"><span>Sample Association</span></a></p></div><span class="x4h">···</span></div>
+    <span class="x5a" data-testid="expandable-text-box"><span>Last week I sat in on a planning meeting where the main question was how to trim the yearly adjustment our members count on. Nobody in that room will feel it. The people who will are the ones who budget their groceries to the dollar.</span><br><br><span>We are asking members to write to their representatives before the vote at the end of the month. It takes about five minutes, the form is on our site, and every letter is read by a staffer even when it does not feel that way.</span><br><br><span>If you have a parent or a neighbour who relies on that adjustment, forward this to them too.</span><button class="x5b" data-testid="expandable-text-button" type="button">… more</button></span>
+    <div class="x6a">2,036 reactions · 370 comments</div>
+  </div>
+
+  <div class="x3c" role="listitem" componentkey="expandedurnlifsd_updateV2Q1w2E3r4T5y6U7i8O9p0A1s2D3f4FeedType_MAIN_FEED_RELEVANCE">
+    <div class="x4d"><a class="x4i" href="/in/robin-standin/" aria-label="View profile"><div class="x4e"></div></a><div><a class="x4j" href="/in/robin-standin/"><div><div><div class="x4r"><div class="x4m"><p class="x4f">Robin Standin</p></div><div class="x4k"><p class="x4l"><span>• 1st</span></p></div></div></div></div></a><div class="x4g">Recruiter · 8h</div></div><span class="x4h">···</span></div>
+    <span class="x5a" data-testid="expandable-text-box"><span>We're hiring two backend engineers. Hybrid, two days a week in the office. Message me if you want details.</span></span>
+    <div class="x6a">44 reactions</div>
+  </div>
+
+</div>
+</main>
+<script>
+  // "more" removes the clamp; the text in the DOM does not change.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest('[data-testid="expandable-text-button"]');
+    if (!b) return;
+    b.closest('[data-testid="expandable-text-box"]').classList.add("x5o");
+    b.remove();
+  });
+  // Hovering the author link opens a hover card, which puts empty spans around the link's content while it is
+  // open: two focus guards, an aria-owns span and an inert one (as the real feed does).
+  document.addEventListener("mouseover", (e) => {
+    const a = e.target.closest(".x4j");
+    if (!a || a.querySelector("[data-floating-ui-focus-guard]")) return;
+    const inner = a.firstElementChild;
+    for (const end of ["prepend", "append"]) {
+      const g = document.createElement("span");
+      g.setAttribute("data-floating-ui-focus-guard", "");
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("aria-hidden", "true");
+      inner[end](g);
+    }
+    const owns = document.createElement("span");
+    owns.setAttribute("aria-owns", "hovercard-1");
+    owns.setAttribute("data-floating-ui-inert", "");
+    inner.firstElementChild.after(owns);
+    const inert = document.createElement("span");
+    inert.setAttribute("tabindex", "-1");
+    inert.setAttribute("aria-hidden", "true");
+    inert.setAttribute("data-floating-ui-inert", "");
+    inner.append(inert);
+    a.addEventListener("mouseleave", () => a.querySelectorAll("[data-floating-ui-focus-guard], [data-floating-ui-inert]").forEach((g) => g.remove()), { once: true });
+  });
+</script>
+</body>
+</html>

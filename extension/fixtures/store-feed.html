@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store screenshots: feed</title>
+<!-- Synthetic page shaped like a professional-network feed. All names and text are invented. For the store screenshots (e2e/store-screenshots.mjs). -->
+<style>
+  body { margin: 0; background: #f4f2ee; font: 14px/1.45 system-ui, sans-serif; color: #1d1d1d; }
+  .top { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ddd; padding: 10px 24px; font-weight: 600; }
+  .layout { display: grid; grid-template-columns: minmax(0, 560px); gap: 24px; justify-content: center; padding: 24px; }
+  .side { background: #fff; border-radius: 8px; height: 240px; padding: 12px; color: #666; }
+  .feed-shared-update-v2 { background: #fff; border-radius: 8px; margin-bottom: 12px; border: 1px solid #e0dfdc; }
+  .update-components-actor { display: flex; gap: 8px; padding: 12px 16px 0; align-items: center; }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; background: #c9d6df; flex: none; }
+  .update-components-actor__name { font-weight: 600; }
+  .update-components-actor__description { color: #666; font-size: 12px; }
+  .menu { margin-left: auto; color: #666; }
+  .update-components-text { padding: 8px 16px; }
+  .see-more { background: none; border: none; color: #666; cursor: pointer; padding: 0; font: inherit; }
+  .social-counts { padding: 4px 16px 8px; color: #666; font-size: 12px; border-bottom: 1px solid #eee; }
+  .actions { display: flex; justify-content: space-around; padding: 4px 8px; color: #666; }
+  .comments-comment-list { padding: 8px 16px 12px; }
+  .comments-comment-item { background: #f2f2f2; border-radius: 8px; padding: 6px 10px; margin-top: 6px; font-size: 13px; }
+  .reshare { margin: 0 16px 12px; border: 1px solid #e0dfdc; border-radius: 8px; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 560px); } .side { display: none; } }
+</style>
+</head>
+<body>
+<div class="top">Home</div>
+<div class="layout">
+  <main id="feed" class="scaffold-finite-scroll__content">
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:900001">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Alex R.</div><div class="update-components-actor__description">Operations lead · 2h</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">We finally retired the spreadsheet that ran our warehouse scheduling. It had been "temporary" since 2019.<br><br>Some honest notes, since people asked. The new system is not smarter than the spreadsheet. It's slower to set up and two of our shift leads still prefer the old view. What it does do is stop us from overwriting each other's changes, which happened maybe twice a week and cost us a morning each time.<br><br>The part nobody warned me about: half the job was figuring out which columns people actually used. We found eleven columns that nobody had touched in a year, and one that a single person updated every Friday for reasons she couldn't remember. We kept that one. Seemed rude not to.<br><br>If you're about to do the same migration, budget twice the time for interviews and half for the software.</span></div>
+      <div class="social-counts">48 reactions · 12 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+      <div class="comments-comment-list">
+        <div class="comments-comment-item"><span class="comments-comment-item__main-content">The Friday column is the best part of this.</span></div>
+        <div class="comments-comment-item"><span class="comments-comment-item__main-content">Twice the time for interviews is exactly right, we learned that the hard way too.</span></div>
+      </div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:900002">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Sam K.</div><div class="update-components-actor__description">Growth strategist · 5h</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">🚀 Leadership isn't about having all the answers — it's about asking the right questions.<br><br>Over the past year, I've had the privilege of leading a cross-functional team through a period of unprecedented change. Here are 5 lessons I learned along the way:<br><br>1️⃣ Clarity beats certainty. Your team doesn't need you to predict the future; they need you to articulate a clear direction.<br>2️⃣ Empathy is a strategic advantage. When people feel heard, they bring their best selves to work.<br>3️⃣ Small wins compound. Celebrating progress creates momentum that carries teams through challenging moments.<br>4️⃣ Feedback is a gift. The most impactful leaders actively seek out perspectives that challenge their own.<br>5️⃣ Rest is productive. Sustainable performance requires intentional recovery.<br><br>At the end of the day, leadership is a journey, not a destination. The most important thing is to keep learning, keep growing, and keep showing up for the people who count on you.<br><br>What's the most valuable leadership lesson you've learned? I'd love to hear your thoughts in the comments! 👇<br><br>#Leadership #Growth #TeamCulture #FutureOfWork</span></div>
+      <div class="social-counts">1,204 reactions · 233 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:900003">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Jordan T.</div><div class="update-components-actor__description">Data engineer · 6h</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">Hiring! We're looking for a second data engineer on a small team. Remote within two hours of our time zone. DM me or apply through the link in the comments.</span></div>
+      <div class="social-counts">19 reactions</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:900004">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Riley P.</div><div class="update-components-actor__description">Product manager · 1d</div></div><span class="menu">···</span></div>
+      <div class="update-components-text feed-shared-inline-show-more-text"><span dir="ltr">I want to talk about the launch that didn't happen. In March we had a feature fully built, tested, and documented, and we pulled it two days before release. Not because of a bug. Because a customer on a call said, almost in passing, that she would turn it off on day one.<span class="see-more-ellipsis">… </span><button class="see-more" type="button">see more</button><span class="more" hidden> That one sentence made us go back to the research. It turned out the people who asked for the feature were managers, and the people who would live with it were their teams, who mostly saw it as one more thing watching them. We had interviewed the wrong half of the room.<br><br>We rebuilt it as an opt-in report that the team itself controls. Usage is lower than the original forecast. Complaints are zero, and two customers renewed early and mentioned it by name. I still think about how close we came to shipping the first version.</span></span></div>
+      <div class="social-counts">302 reactions · 41 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:900005">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Casey L.</div><div class="update-components-actor__description">Founder · 1d</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">Worth reading, especially the second half.</span></div>
+      <div class="reshare">
+        <div class="feed-shared-update-v2" data-urn="urn:li:activity:900006">
+          <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Morgan W.</div><div class="update-components-actor__description">Researcher · 3d</div></div></div>
+          <div class="update-components-text"><span dir="ltr">In today's rapidly evolving business landscape, organizations must navigate an increasingly complex web of challenges and opportunities. Digital transformation is no longer optional; it is a fundamental imperative for companies seeking to remain competitive. By leveraging cutting-edge technologies such as artificial intelligence, cloud computing, and advanced analytics, businesses can unlock new levels of efficiency, innovation, and customer engagement. However, successful transformation requires more than just technology. It demands a holistic approach that encompasses culture, processes, and people. Leaders must foster an environment of continuous learning and adaptability, empowering employees to embrace change rather than resist it. Ultimately, the organizations that thrive will be those that view transformation not as a one-time project, but as an ongoing journey of growth and reinvention.</span></div>
+        </div>
+      </div>
+      <div class="social-counts">77 reactions · 9 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+  </main>
+</div>
+
+<template id="more-posts">
+  <div class="feed-shared-update-v2">
+    <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Taylor B.</div><div class="update-components-actor__description">Engineering manager · 2d</div></div><span class="menu">···</span></div>
+    <div class="update-components-text"><span dir="ltr">A small thing that changed our on-call rotation: we stopped writing incident summaries at the end of the shift and started writing them at the start of the next one, together with whoever is taking over. It takes ten minutes. The summaries got shorter and much more useful, because the person reading them is sitting right there asking what they actually need to know. We also noticed fewer repeat pages in the first hour of a shift, which I did not expect. The next shift now hears about the flaky alert before it fires instead of after. Nothing about this needed a new tool. It needed one calendar invite and a team that was willing to try it for a month.</span></div>
+    <div class="social-counts">88 reactions · 14 comments</div>
+    <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+  </div>
+  <div class="feed-shared-update-v2">
+    <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Drew M.</div><div class="update-components-actor__description">Marketing director · 3d</div></div><span class="menu">···</span></div>
+    <div class="update-components-text"><span dir="ltr">I'm thrilled to announce that our team has been recognized for excellence in customer experience! 🎉 This achievement is a testament to the dedication, passion, and hard work of every single person on our team. Customer experience isn't just a department — it's a mindset that permeates everything we do. From the first touchpoint to long-term partnership, we strive to create meaningful, memorable interactions that exceed expectations. None of this would be possible without our incredible customers, who inspire us every day to raise the bar. Thank you for your trust and partnership. Here's to continuing to innovate, grow, and deliver exceptional value together! 💡 #CustomerExperience #Teamwork #Excellence #Gratitude</span></div>
+    <div class="social-counts">640 reactions · 58 comments</div>
+    <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+  </div>
+</template>
+
+<script>
+  // "see more" expands in place, like a real feed: the unit's text changes, so it is read and scored again.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".see-more");
+    if (!b) return;
+    const host = b.parentElement;
+    host.querySelector(".more").hidden = false;
+    host.querySelector(".see-more-ellipsis").remove();
+    b.remove();
+  });
+  // Infinite scroll: append more posts near the bottom (each batch gets fresh text so it is scored anew).
+  let batches = 0;
+  const feed = document.getElementById("feed");
+  const tpl = document.getElementById("more-posts");
+  function maybeLoad() {
+    if (batches >= 3 || innerHeight + scrollY < document.body.scrollHeight - 600) return;
+    batches++;
+    const frag = tpl.content.cloneNode(true);
+    frag.querySelectorAll(".update-components-text span").forEach((s) => s.append(` (Batch ${batches}.)`));
+    frag.querySelectorAll(".feed-shared-update-v2").forEach((p, i) => p.setAttribute("data-urn", `urn:li:activity:9100${batches}${i}`));
+    feed.append(frag);
+  }
+  addEventListener("scroll", maybeLoad, { passive: true });
+</script>
+</body>
+</html>

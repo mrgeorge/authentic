@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture: article</title>
+<!-- Synthetic news-style article. The publication, people and events are invented for testing. -->
+<style>
+  body { margin: 0; font: 18px/1.6 Georgia, serif; color: #222; background: #fffdf8; }
+  header.site { font: 600 15px system-ui, sans-serif; padding: 12px 24px; border-bottom: 1px solid #ddd; display: flex; gap: 24px; }
+  header.site nav a { margin-right: 16px; color: #444; text-decoration: none; }
+  .wrap { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 680px) 260px; gap: 48px; padding: 32px 24px; }
+  h1 { font-size: 38px; line-height: 1.15; margin: 0 0 8px; }
+  .byline { font: 14px system-ui, sans-serif; color: #666; margin-bottom: 24px; }
+  figure { margin: 24px 0; } figure .img { height: 220px; background: #dfe7ea; } figcaption { font: 13px system-ui, sans-serif; color: #666; margin-top: 6px; }
+  blockquote { border-left: 3px solid #bbb; margin: 24px 0; padding-left: 16px; font-style: italic; }
+  aside.related { font: 14px system-ui, sans-serif; background: #f3f1ea; padding: 12px 16px; margin: 24px 0; }
+  .rail { font: 14px system-ui, sans-serif; color: #555; }
+  #comments { font: 14px/1.5 system-ui, sans-serif; border-top: 1px solid #ddd; margin-top: 40px; padding-top: 16px; }
+  .comment { margin: 10px 0; }
+  footer.site { font: 13px system-ui, sans-serif; color: #777; padding: 24px; border-top: 1px solid #ddd; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } }
+</style>
+</head>
+<body>
+<header class="site"><span>The Fixture Gazette</span><nav><a href="#">Business</a><a href="#">Tech</a><a href="#">Cities</a><a href="#">Opinion</a></nav></header>
+<div class="wrap">
+  <main>
+    <article>
+      <h1>A small town's bus line rewrote its timetable around the people who actually ride it</h1>
+      <div class="byline">By Staff Reporter · Updated 9:40 a.m.</div>
+      <p>For eleven years the Route 4 bus left the depot at 6:15 every weekday morning, ran its loop past the hospital and the community college, and arrived back forty minutes later, usually with fewer than ten riders. This spring the transit board moved the first departure to 5:40 and cut two midday runs. Ridership on the route is up by almost a third.</p>
+      <p>The change did not come from a consultant's model. It came from a clipboard. Over three weeks in February, two drivers and a scheduling clerk rode every trip and asked passengers one question: what time do you need to be somewhere, and where? Most of the answers pointed the same way. Hospital shifts start at 6:00, and the people working them had been driving, getting rides, or arriving early by walking the last mile in the dark.</p>
+      <figure><div class="img"></div><figcaption>The Route 4 stop outside the hospital's east entrance. (Illustration placeholder)</figcaption></figure>
+      <p>"We'd been running the schedule we inherited," said the clerk, who has worked for the agency since before the route existed. "Nobody had asked the riders in a long time. When we did, they had very specific answers." The earlier departure meant shifting a driver's start time, which required a vote from the board and a conversation with the drivers' union that took longer than the survey itself.</p>
+      <aside class="related"><strong>Related:</strong> Three other routes are next in line for a rider survey. <a href="#">Read more</a></aside>
+      <p>The midday cuts were the harder sell. A handful of regular riders use those trips to get to appointments, and the board heard from several of them at a public meeting in April. The agency's answer was a booked shuttle: riders can call the day before and a smaller van picks them up. So far it has averaged four trips a day, which costs less than running a full-size bus nearly empty.</p>
+      <blockquote>"Nobody had asked the riders in a long time. When we did, they had very specific answers."</blockquote>
+      <p>Not everyone is convinced the gains will last. A board member who voted against the change pointed out that the college is adding evening classes in the fall, which could pull demand back toward later trips. The agency says it plans to repeat the survey every year rather than wait another decade, and to publish the results on its website.</p>
+      <p>For now the drivers seem pleased. The early run is the busiest trip of the day, and one of them said the riders have started bringing coffee for whoever is behind the wheel. "That never happened at 6:15," he said.</p>
+    </article>
+    <section id="comments">
+      <h3>Comments</h3>
+      <div class="comment"><b>reader_one</b>: Good to see a survey that actually changed something.</div>
+      <div class="comment"><b>commuter22</b>: The booked shuttle is great, I used it twice last week.</div>
+    </section>
+  </main>
+  <aside class="rail">
+    <h4>Most read</h4>
+    <p>Library extends weekend hours after record summer.</p>
+    <p>Council approves new crosswalks near two schools.</p>
+  </aside>
+</div>
+<footer class="site">© The Fixture Gazette (a test page). <a href="#">About</a> · <a href="#">Contact</a></footer>
+</body>
+</html>

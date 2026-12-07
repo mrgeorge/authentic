@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1540 650" width="1540" height="650" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#111">
+  <title>v1-j detector architecture</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#777"/>
+    </marker>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" fill="#f1f2f4"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#dde0e5" stroke-width="2"/>
+    </pattern>
+    <style>
+      .frozen { fill: url(#hatch); stroke: #6b7280; stroke-width: 1.2; }
+      .train  { fill: #fde9dc; stroke: #c2410c; stroke-width: 1.4; }
+      .data   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.2; }
+      .t  { text-anchor: middle; }
+      .b  { font-weight: 700; }
+      .s  { font-size: 11.5px; fill: #444; }
+      .m  { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 14.5px; }
+      .w  { stroke: #333; stroke-width: 1.4; fill: none; marker-end: url(#arr); }
+      .ng { stroke: #777; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrg); }
+      .lab { font-size: 12px; fill: #333; }
+    </style>
+  </defs>
+
+  <!-- input, embedding, shared trunk -->
+  <rect class="data" x="20" y="250" width="150" height="90" rx="6"/>
+  <text class="t b" x="95" y="280">Input text</text>
+  <text class="t s" x="95" y="300">canonicalized,</text>
+  <text class="t s" x="95" y="318"><tspan class="m">x</tspan>₁ … <tspan class="m">x</tspan><tspan class="m" baseline-shift="-3" font-size="10">n</tspan>,  <tspan class="m">n</tspan> ≤ 512 tokens</text>
+
+  <rect class="frozen" x="205" y="250" width="135" height="90" rx="6"/>
+  <text class="t b" x="272" y="280">Token</text>
+  <text class="t b" x="272" y="297">embedding</text>
+  <text class="t s" x="272" y="320">|V| = 248,320, d = 2048</text>
+
+  <rect class="frozen" x="375" y="225" width="160" height="140" rx="6"/>
+  <text class="t b" x="455" y="253">Layers 0–7</text>
+  <text class="t s" x="455" y="273">shared by both passes</text>
+  <text class="t s" x="455" y="298">2 × [3 Gated DeltaNet +</text>
+  <text class="t s" x="455" y="314">1 gated full attention]</text>
+  <text class="t s" x="455" y="342">computed once</text>
+
+  <path class="w" d="M170,295 H203"/>
+  <path class="w" d="M340,295 H373"/>
+
+  <!-- split into the detector pass and the base-model pass -->
+  <path class="w" d="M535,295 H560 V150 H588"/>
+  <path class="ng" d="M560,295 V455 H588"/>
+  <circle cx="560" cy="295" r="3" fill="#333"/>
+
+  <!-- detector pass -->
+  <rect class="train" x="590" y="85" width="180" height="130" rx="6"/>
+  <text class="t b" x="680" y="113">Layers 8–23</text>
+  <text class="t s" x="680" y="133">frozen weights + LoRA</text>
+  <text class="t s" x="680" y="149">(rank 16, scale 2)</text>
+  <text class="t s" x="680" y="174">2 × [3 Gated DeltaNet +</text>
+  <text class="t s" x="680" y="190">1 gated full attention]</text>
+
+  <rect class="frozen" x="805" y="115" width="130" height="70" rx="6"/>
+  <text class="t b" x="870" y="143">Final RMSNorm</text>
+  <text class="t" x="870" y="168"><tspan class="m">h</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan> ∈ ℝ<tspan baseline-shift="6" font-size="10">2048</tspan></text>
+  <path class="w" d="M770,150 H803"/>
+
+  <!-- base-model pass: the surprisal channel -->
+  <rect class="frozen" x="590" y="395" width="180" height="120" rx="6"/>
+  <text class="t b" x="680" y="423">Layers 8–23</text>
+  <text class="t s" x="680" y="443">same weights, LoRA off</text>
+  <text class="t s" x="680" y="468">the untuned base model:</text>
+  <text class="t s" x="680" y="484">a second pass</text>
+
+  <rect class="frozen" x="805" y="410" width="150" height="90" rx="6"/>
+  <text class="t b" x="880" y="436">RMSNorm + LM head</text>
+  <text class="t s" x="880" y="454">tied to the embedding</text>
+  <text class="t" x="880" y="481"><tspan class="m">p</tspan>(· | <tspan class="m">x</tspan><tspan class="m" baseline-shift="-3" font-size="10">&lt;t</tspan>)</text>
+  <path class="ng" d="M770,455 H803"/>
+
+  <rect class="data" x="990" y="380" width="190" height="200" rx="6"/>
+  <text class="t b" x="1085" y="405">Surprisal channel</text>
+  <text class="t" x="1085" y="430"><tspan class="m">s</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan> = −log <tspan class="m">p</tspan>(<tspan class="m">x</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan> | <tspan class="m">x</tspan><tspan class="m" baseline-shift="-3" font-size="10">&lt;t</tspan>)</text>
+  <text class="t" x="1085" y="453"><tspan class="m">e</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan> = H[<tspan class="m">p</tspan>(· | <tspan class="m">x</tspan><tspan class="m" baseline-shift="-3" font-size="10">&lt;t</tspan>)]</text>
+  <text class="t s" x="1085" y="482"><tspan class="m">f</tspan><tspan class="m" baseline-shift="-3" font-size="9">t</tspan>: <tspan class="m">s</tspan><tspan class="m" baseline-shift="-3" font-size="9">t</tspan>, <tspan class="m">e</tspan><tspan class="m" baseline-shift="-3" font-size="9">t</tspan> and their means</text>
+  <text class="t s" x="1085" y="498">over 16 and 64 tokens (6)</text>
+  <text class="t s" x="1085" y="528"><tspan class="m">g</tspan>: mean and SD of</text>
+  <text class="t s" x="1085" y="544"><tspan class="m">s</tspan>, <tspan class="m">e</tspan>, <tspan class="m">s</tspan> − <tspan class="m">e</tspan> over the text (6)</text>
+  <path class="ng" d="M955,455 H988"/>
+
+  <!-- heads -->
+  <rect class="train" x="1235" y="60" width="205" height="150" rx="6"/>
+  <text class="t b" x="1337" y="86">Document head</text>
+  <text class="t s" x="1337" y="106">attention pooling</text>
+  <text class="t" x="1337" y="128"><tspan class="m">h̄</tspan> = Σ<tspan class="m" baseline-shift="-3" font-size="10">t</tspan> softmax<tspan class="m" baseline-shift="-3" font-size="10">t</tspan>(<tspan class="m">w</tspan>ᵀ<tspan class="m">h</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan>) <tspan class="m">h</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan></text>
+  <text class="t" x="1337" y="154">[ <tspan class="m">h̄</tspan> ; GELU(<tspan class="m">W</tspan><tspan class="m" baseline-shift="-3" font-size="10">g</tspan> <tspan class="m">g</tspan>) ]</text>
+  <text class="t s" x="1337" y="172">2048 + 32</text>
+  <text class="t s" x="1337" y="196">Linear 2080 → 2</text>
+
+  <rect class="train" x="1235" y="250" width="205" height="110" rx="6"/>
+  <text class="t b" x="1337" y="276">Token head</text>
+  <text class="t" x="1337" y="300">[ <tspan class="m">h</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan> ; GELU(<tspan class="m">W</tspan><tspan class="m" baseline-shift="-3" font-size="10">f</tspan> <tspan class="m">f</tspan><tspan class="m" baseline-shift="-3" font-size="10">t</tspan>) ]</text>
+  <text class="t s" x="1337" y="318">2048 + 64</text>
+  <text class="t s" x="1337" y="342">MLP 2112 → 256 → 3 (GELU)</text>
+
+  <!-- hidden states to both heads -->
+  <path class="w" d="M935,150 H1160 V135 H1233"/>
+  <path class="w" d="M1160,150 V300 H1233"/>
+  <circle cx="1160" cy="150" r="3" fill="#333"/>
+  <text class="lab" x="1010" y="141"><tspan class="m">h</tspan><tspan class="m" baseline-shift="-3" font-size="9">1</tspan> … <tspan class="m">h</tspan><tspan class="m" baseline-shift="-3" font-size="9">n</tspan></text>
+
+  <!-- surprisal features to the heads; g hops the token-head line -->
+  <path class="ng" d="M1180,440 H1205 V306 A6,6 0 0 0 1205,294 V180 H1233"/>
+  <text class="lab" x="1190" y="432"><tspan class="m">g</tspan></text>
+  <path class="ng" d="M1180,480 H1218 V335 H1233"/>
+  <text class="lab" x="1190" y="472"><tspan class="m">f</tspan><tspan class="m" baseline-shift="-3" font-size="9">t</tspan></text>
+
+  <!-- outputs -->
+  <path class="w" d="M1440,105 H1478"/>
+  <text class="lab" x="1483" y="109">P(AI)</text>
+  <path class="w" d="M1440,170 H1478"/>
+  <text class="lab" x="1483" y="166">involve-</text>
+  <text class="lab" x="1483" y="180">ment</text>
+  <path class="w" d="M1440,305 H1478"/>
+  <text class="lab" x="1483" y="301">class</text>
+  <text class="lab" x="1483" y="315">per token</text>
+
+  <!-- legend and notes -->
+  <g transform="translate(20,575)">
+    <rect class="frozen" x="0" y="0" width="26" height="16" rx="3"/>
+    <text class="lab" x="34" y="12">frozen</text>
+    <rect class="train" x="92" y="0" width="26" height="16" rx="3"/>
+    <text class="lab" x="126" y="12">trained</text>
+    <line x1="196" y1="8" x2="232" y2="8" stroke="#777" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <text class="lab" x="240" y="12">no gradient</text>
+  </g>
+  <g class="lab">
+    <text x="20" y="618">Outputs: document P(AI) and involvement (logits → sigmoid); per-token class: human, AI-assisted or AI-generated.</text>
+    <text x="20" y="638">Training: L = BCE(P(AI)) + 0.5 L<tspan baseline-shift="-3" font-size="9">inv</tspan> + 0.5 CE(token class).   Inference: 512-token windows, stride 384; document P(AI) = max over windows.</text>
+  </g>
+</svg>

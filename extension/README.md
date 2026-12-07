@@ -1,0 +1,286 @@
+# The Authentic extension
+
+> Written with Claude Code.
+
+As you scroll, each post, article or doc section on screen gets a small badge ("Reads as AI-generated",
+"Reads as part AI, part human", "Reads as human-written") with a signal-strength cue. Click a badge to see
+span highlights and a card with the colour key. The published build runs the model inside the extension on your
+GPU (WebGPU). For development, the extension can also score through the `/score` server on your own machine. Either
+way, text goes nowhere else.
+
+## Run it
+
+You need Node 22+ (`brew install node`) and the repo's Python env (`uv`).
+
+1. **Start the scorer.** From the repo root (or this worktree), in its own terminal:
+
+   ```bash
+   uv run python -m authentic.server
+   ```
+
+   This is the **stub** backend on `http://127.0.0.1:8787`: fake but stable scores (the same text always gets the
+   same verdict), made-up bands so every verdict turns up ("unclear" included), spans on sentence boundaries,
+   and about 150 ms of latency per batch. It never touches the GPU.
+   Options: `--port`, `--latency-ms`, `--mixed-involvement`, and `--extension-id` (see step 3).
+
+2. **Build the extension.**
+
+   ```bash
+   cd extension && npm install && npm run build
+   ```
+
+3. **Load it in Chrome.**
+   1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+   2. Click **Load unpacked** and choose the `extension/dist` folder.
+   3. Optional: copy the extension's ID from its card and restart the server with
+      `--extension-id <that id>`, so only this extension can call it. Without the flag, the server accepts any
+      `chrome-extension://` origin and refuses web pages.
+   4. Pin the extension from the puzzle-piece menu so its popup is one click away.
+
+   After a rebuild (`npm run build`, or `npm run watch` while editing), click the reload icon on the
+   extension's card, then reload the page.
+
+4. **Try it on the fixture pages** (synthetic text, no real sites):
+
+   ```bash
+   cd extension && npm run fixtures
+   ```
+
+   Open <http://127.0.0.1:8790/>. Labelling is **off by default** on sites without an adapter, so open the
+   extension's popup and switch it on for `127.0.0.1`. Then open the two feeds, the Notion-like doc and the article.
+
+5. **Try it on real sites.** These are on by default (`src/shared/sites.json`), and each can be switched off in
+   the options page or the popup's site list (one switch per site, each with the site's logo, covering its other domains: twitter.com with X, threads.net
+   with Threads, notion.site with Notion):
+   - LinkedIn: posts in the feed, on people's activity pages and on a post's own page, their comments and
+     replies (each on its own; short ones show no chip), and articles (`/pulse/`, newsletters too).
+   - X and Threads: every post, replies and quoted posts included. Most are under 75 words, so few get a verdict.
+   - Facebook: post messages, but not comments.
+   - Reddit: posts and comments.
+   - GitHub: every Markdown body, including issue and pull request descriptions, comments, review comments,
+     discussions and READMEs.
+   - Substack and Medium: read by the generic article reader.
+   - Notion.
+
+   Any other site is off until you switch it on: from the popup while you're on it, by adding it under "Other
+   sites" in the options page (a domain covers its subdomains), or for every site at once ("All others", in the options page or the popup, which
+   greys out the list it covers). There, a page with an `<article>` is read as that article. Any other
+   page (a forum, a Q&A page, docs, Wikipedia) is read as **passages**: runs of nearby text of about 180 words,
+   each scored as it scrolls near and rescanned when scrolling stops. Teaser cards and link lists are left out.
+
+   An article over 500 words, anywhere, is scored in **sections** of about 350 words (about one model window),
+   broken at paragraphs and headings, so the part on screen is labelled in seconds rather than after the whole
+   text. A live blog (nytimes.com/live) is read post by post, reporter updates included, each post in sections
+   when long; a post under 75 words gets a muted "Too short to tell" badge, so it reads as skipped on purpose.
+
+   With the stub, every verdict is made up. If a site changes its markup, badges silently stop appearing there. Google Docs and Bluesky are left out. Docs draws its text on a canvas, so the text isn't in
+   the page. Bluesky caps posts at 300 characters, under the 75-word minimum.
+
+### The real model
+
+Stop the stub server first (it uses the same port), then:
+
+```bash
+uv run python -m authentic.server --backend v1
+```
+
+This loads **v1-j** (`--run` picks another run under `runs/models/`), the model the in-browser build and the
+store package also run, with its calibrated bands. P(AI) comes from 512-token
+windows (stride 384, the highest window wins), and the token head gives the spans. Without a local training run,
+download the published weights first: `uv run hf download mattneligeorge/authentic-v1 --local-dir runs/models/v1-j`.
+
+The verdict comes from the run's **calibrated bands**, fitted by `authentic.model.fit_calibration`, stored with the
+run in `runs/models/<run>/calibration.json` and read by `src/authentic/server/calibration.py`:
+
+- **Length buckets** of 75–99, 100–149, 150–249 and 250+ words. Each has its own temperature, so the P(AI) the
+  server reports, sigmoid(logit(p) / T), reads as a probability for texts of that length.
+- **Three bands** on that scaled P(AI): "likely AI" above a threshold that at most 1% of validation humans
+  exceed, "likely human" below one that at most 5% of validation AI texts fall under, and **unclear** (`unsure`)
+  between. "Likely AI" splits into `ai` and `mixed` by involvement, as before.
+- **The promises are averages** over validation's mix of text. On the test sets, clean human text lands at
+  0–1.7% in "likely AI", and LinkedIn humans at 0 of 178 at 100 words. AI from other pipelines (RAID) is called
+  "likely human" 10–12% of the time, so the card says so under every "Reads as human".
+- **Short texts are unclear more often:** about 13% at 75 words, against 2–3% at 250+.
+- The server refuses bands fitted on a different aggregation, window or stride. Runs without a
+  `calibration.json` (v1-c) fall back to their one stored 1%-FPR threshold
+  (`src/authentic/server/thresholds.py`), with no "unclear" band. So do `--no-calibration` and
+  `--threshold T --threshold-aggregation max`.
+- From a worktree without `runs/` and `data/`, add `--root /path/to/the/main/checkout`.
+- The server **refuses to start** while any `authentic.model.train`, `authentic.eval` or `post_scores` process is
+  running, because the GPU runs one model at a time. Once started, it doesn't check again, so stop it before
+  starting a training or scoring job.
+- On an M4 Pro, a batch of three 100-word posts takes about 0.5 s, spans included. Loading takes about 10 s.
+
+### In the browser (no server)
+
+The extension can run the model itself, on the GPU through WebGPU, so text never leaves the browser. Its main
+build is **v1-j**, the surprisal-channel run, compiled with MLC as in `tools/mlc/README.md` (section 5; 4-bit
+weights, 1.0 GB). Build it once and point the build at its outputs. None of them are committed; on the machine
+that made them they are under `runs/mlc/`.
+
+```bash
+cd extension && AUTHENTIC_TVMJS=<tvm>/web/dist/tvmjs.bundle.js AUTHENTIC_MLC_WASM=<v1j-webgpu.wasm> AUTHENTIC_MLC_WEIGHTS=<v1-j q4 dir> npm run build
+```
+
+Built with v1-f's library and weights instead, it runs v1-f: the build takes whichever run it is given.
+
+`AUTHENTIC_MLC_WEIGHTS` puts the weights inside `dist/engine/weights/`, hard-linked, so rebuilding stays quick.
+Leave it out to load the weights from an http(s) folder instead: set that folder in the popup's "Weights" box. It
+is fetched once into the browser's cache.
+
+In the popup, choose **In this browser**. The first page then loads the model into an offscreen document of
+the extension, and the popup shows progress. Loading takes about 4 s for v1-j (2 s for v1-f) from the built-in copy on an M4 Pro, and
+longer the first time from a URL.
+
+- **How it scores.** `src/engine/` is the scorer the server runs, ported to TypeScript: canon-3 (canon-2
+  after folding Greek and Cyrillic look-alikes back to Latin, against the homoglyph attack), the Qwen3.5
+  tokenizer, 512-token windows every 384, the highest window's P(AI), the mean involvement, and token-head spans
+  mapped back to the page's text. `test/engine.test.ts` checks it against the Python code
+  (`scripts/make_parity.py`).
+- **Which run, and its bands.** The weights folder's `authentic-model.json` (`tools/mlc/README.md`, section 5)
+  names the run and its text form, and holds its verdict rules:
+  - **Calibrated bands (v1-j).** These are the server's rules, fitted on this build's own 4-bit scores by
+    `authentic.model.fit_calibration`. `tools/mlc/add_calibration.py`
+    copies them in from `runs/models/v1-j/calibration-browser.json`.
+    - Length buckets start at 75, 100, 150 and 250 words. Each has a temperature, and P(AI) is shown as
+      sigmoid(logit(p) / T).
+    - "Likely AI" is above a threshold at most 1% of validation humans exceed. "Likely human" is below one at
+      most 5% of validation AI texts fall under. **Unclear** is in between.
+    - The bands apply only to the v1-j q4 weights. `src/engine/score.ts` refuses bands fitted on a different
+      aggregation, as the server does.
+  - **One threshold (fallback).** A build without bands uses one threshold, with no "unclear" verdict. v1-j's
+    threshold is 0.9076 at 1% FPR, from `tools/mlc/check_v1j.sh`. A folder with no `authentic-model.json` is v1-f,
+    with its own refit threshold of 0.67118 (`V1F_WEBGPU`). Until a build has bands or a threshold, it gives no
+    verdicts.
+  - **Why the browser has its own bands.** 4-bit scores sit lower than MLX's, so the server's bands would not fit
+    the browser build.
+- **v1-j against v1-f, both in the browser:** it
+  matches its MLX run within noise, and beats v1-f on AI text (TPR at 1% FPR 87.98 against 86.39), on polished
+  drafts (80.3 against 76.5) and on spans (within-document AUROC 0.825 against 0.781). It is about 2.1× slower,
+  506 ms a post against 236 on an M4 Pro: each window takes two passes, the frozen base model's and the
+  detector's (`src/engine/surprisal.ts` makes the features in between).
+- `AUTHENTIC_DIST=<dir>` builds into another folder than `dist/`, so two builds can sit side by side.
+- **Agreement with the native build** (v1-f). On 60 validation texts it matches the same model run natively on Metal
+  (`tools/mlc/score_texts.py`): identical verdicts, mean |ΔP(AI)| 0.001 (max 0.034), and 99.9% of span
+  characters agreeing.
+- **Freeing the GPU.** Switching back to **Local server** closes the offscreen document, which frees the GPU
+  memory. While the browser backend is selected, the model stays loaded.
+
+## Sharing it
+
+The build to give other people runs only the in-browser engine, with the weights inside the package:
+
+```bash
+cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> AUTHENTIC_MLC_WEIGHTS=<weights dir> npm run package
+```
+
+That builds `dist-share/` and packs it as `release/authentic-<version>.zip`: about 1.1 GB with v1-j, under the
+Chrome Web Store's 2 GB limit. It differs from the dev build in these ways (`build.mjs`, and `__SHARE__` in the code):
+
+- **One scorer.** No local-server code, no `127.0.0.1` permission, no backend choice or weights URL in the popup.
+- **Fewer sites.** The content script runs only on the default sites (`src/shared/sites.json`).
+  - Switching another site on in the popup, or adding it in the options page, asks Chrome for that domain and its
+    subdomains. The content script is then registered for it (`src/background/sites.ts`), and switching it off or
+    removing it gives the access back. A listed site Chrome no longer allows gets an "Allow access" button.
+  - "All others" in the options page asks for all sites at once.
+- **Listing.** The store name, icons (`icons/`, from `scripts/make-icons.mjs`), and `NOTICE.md` with the Apache 2.0
+  text for Qwen3.5 and TVM.
+
+To try it, load `dist-share/` unpacked, or send the zip: testers unzip it, turn on Developer mode at
+`chrome://extensions`, and choose **Load unpacked**. The privacy policy is at
+https://authentic.mattneligeorge.com/privacy/.
+
+`node e2e/share-smoke.mjs` checks the build without a GPU (permissions, popup, the message when WebGPU is missing);
+`--gpu` also loads the model and scores two synthetic posts. `node e2e/store-screenshots.mjs` remakes the store's
+screenshots in `store/screenshots/`, with the real model on the GPU.
+
+## What you'll see
+
+- **Badges.** On the post sites the badge is a chip in the post's header, so it sits in the page like part of it:
+  after the author's (or commenter's) name and degree on LinkedIn, at the end of the name's line on Facebook, X and Reddit, after
+  the username on Threads, after the comment author on GitHub. If a header isn't found it floats beside the post,
+  as it does on Notion and articles. The top
+  level has three verdicts: "Reads as AI" (AI-generated and mixed alike) as a pink-purple pill, "Reads as
+  human" as a teal one, and "Unclear" as a blue one when the score falls between the bands. A dashed outline and
+  hollow dot mean a weak signal. Chips follow the page's own light
+  or dark background, not the OS setting. Units under 75 words are never sent: they get a muted "Too short to tell"
+  chip in a post's header, and on live-blog posts, but nothing on X and Threads (nearly every post there is
+  short) or in articles and passages. While a unit is being scored it shows a pulsing grey dot ("Reading…").
+  A hollow grey dot ("Scorer offline") means the scorer isn't reachable; the toolbar icon then shows "off", and
+  the unit is retried after a few seconds.
+- **The card** (click a badge) separates what the top level merges: "Reads as AI-generated" or "Reads as part
+  AI, part human". It also shows the signal strength (how far the score is past the band it crossed, with a
+  three-bar meter) and a scale from 0 to 100% split into the human, unclear and AI ranges for the text's length,
+  with the score pinned on it. An ⓘ beside it explains the calibration: the length bucket and what each range
+  promises on validation texts. Below that is a bar showing what share of the words reads as AI-generated,
+  AI-assisted or human, with its own ⓘ saying the passages carry more uncertainty than the label. Under "Reads as
+  human" it adds that AI text from other tools is missed more often. The bar doubles as the colour key for the
+  highlights.
+- **Highlights** appear when you click a badge, or all the time with "Always show highlights" (in the popup or
+  the options page). Purple marks text that reads as AI-generated and amber marks AI-assisted (edited or
+  polished). Human-written text is left unmarked. They're drawn with the CSS Custom Highlight API, so the page's
+  own DOM is never changed.
+- **Activity** is in the options page ("Activity and settings" in the popup). It shows how many texts and words
+  were read, and what share of the scored ones fell in each verdict. You can choose the last hour, today or the
+  last 7 days, overall or by site.
+  - It stores only counts, never text: per text, when, the site, a 16-hex-digit prefix of its SHA-256 (so a repeat
+    counts once), its word count and its verdict (`src/shared/activity.ts`).
+  - Rows are kept for 8 days, at most 40,000.
+  - You can switch it off or clear it there.
+
+## Layout
+
+```
+src/content/    main.ts (observers, units, messaging), adapters.ts (LinkedIn, X, Threads, Facebook, Reddit,
+                GitHub, Notion, generic article and passages),
+                text.ts (text extraction + offset->Range mapping), overlay.ts (badges, card), highlights.ts
+src/background/ main.ts (server or offscreen engine, ports), scheduler.ts (priority queue, batching, cache, drops)
+src/engine/     the in-browser scorer: canon2.ts (canon-2, canon-3), tokenizer.ts (Qwen3.5 BPE), spans.ts (alignment, spans,
+                verdict), score.ts (windows, the pipeline)
+src/offscreen/  the offscreen document that runs the MLC build on WebGPU with tvmjs
+src/popup/      this site's switch, always-show-highlights, every site's switch (default sites, "All others",
+                added sites), backend choice and status, server port
+src/options/    activity view, default sites, other sites (added one by one, or all), always-show-highlights
+src/shared/     /score types (mirror src/authentic/server/schema.py), settings, sites.json, activity log, all
+                user-facing wording, controls (switches and site icons for the popup and options page)
+fixtures/       synthetic feed, article, forum and Notion-like pages
+icons/          the extension's icons (scripts/make-icons.mjs)
+store/          the share build's notices, screenshots and promo tiles
+```
+
+## Tests
+
+```bash
+cd extension && npm test
+```
+
+```bash
+cd extension && npm run e2e
+```
+
+```bash
+uv run pytest -q tests/test_server.py
+```
+
+`npm test` includes the engine's parity tests. The tokenizer's parity tests need Qwen3.5-2B-Base's
+`tokenizer.json`: they look in the Hugging Face cache, or at `AUTHENTIC_TOKENIZER`, and are skipped with a warning
+if neither has it. After changing canon-2 or canon-3, the span rules or the tokenizer, regenerate the expected outputs with
+`uv run python extension/scripts/make_parity.py`.
+
+The in-browser backend has its own end-to-end run. It needs a GPU and an engine build, so it's kept out of
+`npm run e2e`:
+
+```bash
+cd extension && node e2e/browser-engine.mjs <out dir> [texts.json]
+```
+
+It checks that badges appear on the fixture pages with the browser backend. Then it scores those texts, the long
+parity texts and any extra texts you pass through the engine directly, and writes `texts.json` and `browser.json`.
+`tools/mlc/score_texts.py` scores the same texts natively and compares the two.
+
+- `npm test`: 35 unit tests (vitest + jsdom) covering the adapters on the fixtures, text extraction,
+  offset-to-Range mapping (including a randomised check), the scheduler and the wording guardrails.
+- `npm run e2e`: builds, then loads `dist/` into headless Chromium (Playwright; run
+  `npx playwright install chromium` once). It drives the fixtures against a stub server on port 8798, through
+  a proxy that records every batch. 31 checks, with screenshots in `e2e/out/`.
+- `uv run pytest`: the server's tests (stub, schema, origins, GPU guard, offset mapping).

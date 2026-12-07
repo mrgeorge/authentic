@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Authentic: settings and activity</title>
+  <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Authentic</h1>
+      <p class="note">Badges are a signal to read more closely, not proof.</p>
+    </header>
+
+    <section id="activity-section">
+      <div class="head">
+        <h2>Activity</h2>
+        <div class="controls">
+          <div class="seg" role="radiogroup" aria-label="Time window" id="span"></div>
+          <label class="check"><input type="checkbox" id="by-site"> By site</label>
+        </div>
+      </div>
+      <div id="summary"></div>
+      <div id="sites-table"></div>
+      <p class="note" id="activity-note"></p>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="keep-activity"> Keep these counts</label>
+        <button id="clear">Clear activity</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Display</h2>
+      <label class="site-row switch-row"><span class="name">Always show highlights</span>
+        <input type="checkbox" id="always-spans" class="toggle" role="switch"></label>
+      <p class="note">Highlights the passages that read as AI as soon as a text is scored, without clicking its badge.
+        A badge click still opens its details.</p>
+    </section>
+
+    <section>
+      <h2>Sites</h2>
+      <p class="note">On by default. Posts, comments and articles on these sites are labelled as they scroll into view.</p>
+      <div id="default-sites" class="grid"></div>
+      <h3>Other sites</h3>
+      <label class="site-row" id="all-row"><span class="name">All others</span>
+        <input type="checkbox" id="all-sites" class="toggle" role="switch"></label>
+      <p class="note" id="all-sites-note">Reads a page's article, or failing that the passages of text you scroll past,
+        on news sites, blogs, forums and the rest. Off by default.</p>
+      <div id="other-sites">
+        <ul id="other-list"></ul>
+        <form id="add-site" class="add" autocomplete="off">
+          <input id="add-domain" type="text" placeholder="Add a site, like mysite.xyz" aria-label="Site to add" spellcheck="false">
+          <button type="submit">Add</button>
+        </form>
+        <p class="note" id="other-note"></p>
+      </div>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

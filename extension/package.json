@@ -1,0 +1,26 @@
+{
+  "name": "authentic-extension",
+  "version": "0.3.18",
+  "private": true,
+  "type": "module",
+  "description": "Ambient labelling: badges and span highlights, scored by the local authentic /score server or in the browser",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "fixtures": "node scripts/serve-fixtures.mjs",
+    "e2e": "node build.mjs && node e2e/run.mjs",
+    "package": "AUTHENTIC_FLAVOR=share node build.mjs --zip"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.7",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

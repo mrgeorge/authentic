@@ -1,0 +1,209 @@
+// Every user-facing description of a result. Guardrail: "reads as", never "written by"; always show
+// uncertainty; a badge is a signal to read more closely, not proof.
+
+import type { ScoreResult, Span, SpanClass, Strength, Verdict } from "./types";
+
+/** The badge's top level has two verdicts: AI-generated and mixed both read as AI there, and the card shows
+ * the mix. A score between the bands is "unclear", in its own neutral tone. Short text gets a muted state. */
+export type Tone = "ai" | "human" | "unsure" | "idle";
+
+export const CHIP_LABEL: Record<Verdict, string> = {
+  ai: "Reads as AI",
+  mixed: "Reads as AI",
+  unsure: "Unclear",
+  human: "Reads as human",
+  not_enough_signal: "Too short to tell",
+};
+
+export function tone(v: Verdict): Tone {
+  return v === "ai" || v === "mixed" ? "ai" : v === "human" ? "human" : v === "unsure" ? "unsure" : "idle";
+}
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  ai: "Reads as AI-generated",
+  mixed: "Reads as part AI, part human",
+  unsure: "Unclear: between AI and human",
+  human: "Reads as human-written",
+  not_enough_signal: "Too short to tell",
+};
+
+/** Labels for "no verdict": too short, or a score between the bands. They don't say "reads as". */
+export const NO_VERDICT: Verdict[] = ["unsure", "not_enough_signal"];
+
+export const STRENGTH_LABEL: Record<Strength, string> = {
+  weak: "weak signal",
+  moderate: "moderate signal",
+  strong: "strong signal",
+};
+
+export const STRENGTH_BARS: Record<Strength, number> = { weak: 1, moderate: 2, strong: 3 };
+
+export const CLASS_LABEL: Record<SpanClass, string> = {
+  ai_generated: "Reads as AI-generated",
+  ai_assisted: "Reads as AI-assisted (edited or polished)",
+  human: "Reads as human-written",
+};
+
+/** Legend rows under the card's mix bar (its heading says "Where it reads as AI"). */
+export const LEGEND_LABEL: Record<SpanClass, string> = {
+  ai_generated: "AI-generated",
+  ai_assisted: "AI-assisted (edited)",
+  human: "Human (unmarked)",
+};
+
+export const NOT_PROOF = "A signal to read more closely, not proof.";
+
+export function badgeLabel(r: ScoreResult): string {
+  return CHIP_LABEL[r.verdict];
+}
+
+export const SHORT_TITLE = "Under 75 words: too little text to tell. Nothing was sent to the scorer.";
+
+/** Hover text and the first line of the card: verdict plus uncertainty. */
+export function badgeTitle(r: ScoreResult): string {
+  if (r.verdict === "not_enough_signal") return `Too short to tell (under 75 words). ${NOT_PROOF}`;
+  if (r.verdict === "unsure") return `Unclear: the score falls between the ranges that read as AI and as human. ${NOT_PROOF}`;
+  return `${VERDICT_LABEL[r.verdict]}, ${STRENGTH_LABEL[r.strength ?? "weak"]}. ${NOT_PROOF}`;
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** "100–149 words", "250 words or more": the length bucket whose bands applied. */
+export function bucketWords(r: ScoreResult): string {
+  const { bucket_min_words: a, bucket_max_words: b } = r.operating_point;
+  if (a == null) return "";
+  return b == null ? `${a} words or more` : `${a}–${b} words`;
+}
+
+/** A score as the card shows it: a percentage when calibrated (it reads as a probability then), else 0–1. */
+export function scoreText(x: number, calibrated: boolean): string {
+  if (!calibrated) return x.toFixed(2);
+  return x >= 0.995 ? ">99%" : x < 0.005 ? "<1%" : `${Math.round(x * 100)}%`;
+}
+
+export interface ScaleRange {
+  tone: Tone;
+  label: string;
+  from: number;
+  to: number;
+}
+
+/** The card's score scale: 0 to 1 split into the ranges that read as human, unclear and AI for this text's
+ * length bucket (or, without a human band, below and above the one threshold), and where this score falls. */
+export function scoreScale(r: ScoreResult): { ranges: ScaleRange[]; at: number; text: string } | null {
+  if (r.p_ai == null) return null;
+  const op = r.operating_point;
+  const ranges: ScaleRange[] =
+    op.human_below == null
+      ? [
+          { tone: "idle", label: "Not flagged", from: 0, to: op.threshold },
+          { tone: "ai", label: "AI", from: op.threshold, to: 1 },
+        ]
+      : [
+          { tone: "human", label: "Human", from: 0, to: op.human_below },
+          { tone: "unsure", label: "Unclear", from: op.human_below, to: op.threshold },
+          { tone: "ai", label: "AI", from: op.threshold, to: 1 },
+        ];
+  return { ranges, at: Math.min(1, Math.max(0, r.p_ai)), text: scoreText(r.p_ai, op.calibrated) };
+}
+
+/** What the scale means, for the card's info tip: the length bucket, what a calibrated score is, each range's
+ * error rate on validation texts, and what sets the strength. */
+export function calibrationLines(r: ScoreResult): string[] {
+  if (r.p_ai == null) return [];
+  const op = r.operating_point;
+  const s = (x: number) => scoreText(x, op.calibrated);
+  const words = bucketWords(r);
+  const lines: string[] = [];
+  if (op.calibrated) {
+    lines.push(
+      `Calibrated for texts of ${words || "this length"}: a score is about the share of validation texts with ` +
+        "that score that were AI-written.",
+    );
+  } else {
+    lines.push(
+      `Scores are not calibrated yet, so read them as a ranking, not a probability${words ? ` (texts of ${words})` : ""}.`,
+    );
+  }
+  if (op.human_below == null) {
+    lines.push(`Above ${s(op.threshold)} reads as AI: about ${pct(op.fpr)} of human-written validation texts score that high.`);
+  } else {
+    lines.push(
+      `Above ${s(op.threshold)} reads as AI: at most about ${pct(op.fpr)} of human-written validation texts score that high.`,
+      `Below ${s(op.human_below)} reads as human: about ${pct(op.fnr ?? 0.05)} of AI-written validation texts score that low.`,
+      "In between is unclear.",
+    );
+  }
+  if (r.strength) lines.push("How far past the line a score lands sets the signal's strength: weak, moderate or strong.");
+  return lines;
+}
+
+/** The info tip beside "Where it reads as AI": the passages carry more uncertainty than the label. */
+export const SPANS_TIP =
+  "Passage highlights carry more uncertainty than the document label: use them as " +
+  "pointers to where to look, not findings about each sentence.";
+
+/** The caveat for "reads as human": the miss rate is higher on AI text unlike what the detector was trained on
+ * (10–12% on one test set's AI from other tools, against about 5% on validation). */
+export const MISS_LINE =
+  "The detector misses some AI-written text, more often from tools it wasn't trained on: about 1 in 10 in one test.";
+
+export function caveatLine(r: ScoreResult): string {
+  return r.verdict === "human" ? MISS_LINE : "";
+}
+
+export function involvementLine(r: ScoreResult): string {
+  if (r.involvement == null || r.verdict === "human" || r.verdict === "unsure") return "";
+  return `The document-level estimate of AI's share of the writing is about ${Math.round(r.involvement * 10) * 10}%.`;
+}
+
+/** Share of the text's words in each span class (whitespace-separated words, as the server counts them). */
+export function spanMix(text: string, spans: Span[]): Record<SpanClass, number> {
+  const words: Record<SpanClass, number> = { ai_generated: 0, ai_assisted: 0, human: 0 };
+  for (const s of spans) words[s.cls] += text.slice(s.start, s.end).split(/\s+/).filter(Boolean).length;
+  const total = words.ai_generated + words.ai_assisted + words.human;
+  if (!total) return words;
+  return {
+    ai_generated: words.ai_generated / total,
+    ai_assisted: words.ai_assisted / total,
+    human: words.human / total,
+  };
+}
+
+/** Whole percentages that add up to 100 (largest remainder), for the mix legend. */
+export function percentages(mix: Record<SpanClass, number>): Record<SpanClass, number> {
+  const keys = Object.keys(mix) as SpanClass[];
+  const total = keys.reduce((a, k) => a + mix[k], 0);
+  if (!total) return { ai_generated: 0, ai_assisted: 0, human: 0 };
+  const raw = keys.map((k) => (mix[k] / total) * 100);
+  const out = raw.map(Math.floor);
+  const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]);
+  for (let i = 0; i < 100 - out.reduce((a, b) => a + b, 0); i++) out[order[i][1]]++;
+  return Object.fromEntries(keys.map((k, i) => [k, out[i]])) as Record<SpanClass, number>;
+}
+
+/** Why the in-browser model can't run on this computer. These don't change until Chrome restarts, so the engine
+ * doesn't retry them, and the badge doesn't promise a retry. */
+export const UNSUPPORTED = {
+  noWebGPU: "WebGPU is not available in this browser",
+  noGPU: "WebGPU found no usable GPU in this browser",
+  noF16: "this GPU doesn't support 16-bit floats in WebGPU (shader-f16)",
+} as const;
+
+export function unsupported(error: string | undefined): boolean {
+  return Object.values(UNSUPPORTED).some((m) => m === error);
+}
+
+/** The popup's line when the in-browser model fails to start: the reason, then what the model needs. On Linux,
+ * Chrome is still turning WebGPU on one kind of GPU at a time, so say where to check (ChromeOS and Android report
+ * "Linux" too, and are left out). */
+export function engineFailure(error: string | undefined, userAgent: string): string {
+  const reason = error ? `${error[0].toUpperCase()}${error.slice(1)}.` : "The model didn't start.";
+  const needs =
+    error === UNSUPPORTED.noF16
+      ? "The model needs it."
+      : "The model needs Chrome with WebGPU and a GPU that supports 16-bit floats in WebGPU.";
+  const linux = /Linux/.test(userAgent) && !/CrOS|Android/.test(userAgent);
+  const where = linux ? " On Linux, Chrome is still turning WebGPU on GPU by GPU: chrome://gpu shows whether yours has it." : "";
+  return `${reason} ${needs}${where}`;
+}

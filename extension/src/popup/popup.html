@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Authentic</title>
+  <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon-32.png" alt="" width="20" height="20">
+    <strong>Authentic</strong>
+    <span id="status" class="status">checking…</span>
+  </header>
+  <section class="panel">
+    <label class="line">
+      <span class="name">Label text on <b id="host">this site</b></span>
+      <input type="checkbox" id="site" class="toggle" role="switch">
+    </label>
+    <p id="site-note" class="note"></p>
+    <label class="line">
+      <span class="name">Always show highlights</span>
+      <input type="checkbox" id="always-spans" class="toggle" role="switch">
+    </label>
+  </section>
+  <section class="panel">
+    <h2>Sites</h2>
+    <div id="default-sites"></div>
+    <button type="button" id="show-all" class="more" aria-expanded="false">Show all</button>
+    <h2 class="sub">Other sites</h2>
+    <div id="other-sites"></div>
+    <p id="other-note" class="note"></p>
+  </section>
+  <section class="panel engine">
+    <!-- dev: the share build drops what's between these markers (build.mjs) -->
+    <div class="row backend">
+      <label><input type="radio" name="backend" value="server"> Local server</label>
+      <label><input type="radio" name="backend" value="browser"> In this browser</label>
+    </div>
+    <div id="server-opts">
+      <p class="note">Text is sent only to the scorer on this computer, at
+        <code>http://127.0.0.1:<input id="port" type="number" min="1" max="65535"></code></p>
+    </div>
+    <!-- /dev -->
+    <div id="browser-opts" hidden>
+      <p class="note">The model runs here on your GPU; text never leaves the browser.</p>
+      <!-- dev -->
+      <p class="note" id="model-url-row">Weights: <input id="model-url" type="url" placeholder="built in"></p>
+      <!-- /dev -->
+      <progress id="progress" max="1" value="0" hidden></progress>
+    </div>
+    <p class="note" id="server"></p>
+  </section>
+  <footer>
+    <span class="note">Labels are a signal to read more closely, not proof.</span>
+    <a href="#" id="options">Activity and settings →</a>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+// Bundle the extension into dist/ (load dist/ as the unpacked extension).
+//
+// The in-browser engine needs three things from the MLC build (tools/mlc/README.md), none of them committed:
+//   AUTHENTIC_TVMJS        tvmjs.bundle.js (tvm/web/dist/)
+//   AUTHENTIC_MLC_WASM     the model library compiled for WebGPU (.wasm)
+//   AUTHENTIC_MLC_WEIGHTS  optional: the converted weights folder, built in as engine/weights/ (hard-linked when
+//                          possible, so rebuilding is quick). Without it, set a weights URL in the popup.
+// Without the first two the extension still builds; the "in this browser" backend then reports it is missing.
+// AUTHENTIC_DIST builds into another folder than dist/ (to keep two builds side by side, as tools/mlc/check_v1j.sh does).
+//
+// AUTHENTIC_FLAVOR=share makes the build to give to other people (README, "Sharing it"), into dist-share/ by default:
+// the in-browser engine only, with all three engine inputs required and the weights built in; no local-server code
+// and no 127.0.0.1 permission; the content script on the adapted sites only (src/shared/sites.json), other sites
+// granted one at a time from the popup; the store name, icons and notices. --zip also packs it as
+// release/authentic-<version>.zip, the file to upload to the Chrome Web Store or send to testers.
+import { execFileSync } from "node:child_process";
+import { build, context } from "esbuild";
+import { cpSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const watch = process.argv.includes("--watch");
+const share = process.env.AUTHENTIC_FLAVOR === "share";
+if (process.env.AUTHENTIC_FLAVOR && !share) throw new Error(`unknown AUTHENTIC_FLAVOR ${process.env.AUTHENTIC_FLAVOR}`);
+const dist = process.env.AUTHENTIC_DIST || (share ? "dist-share" : "dist");
+const { AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, AUTHENTIC_MLC_WEIGHTS: weights } = process.env;
+if (share) {
+  const missing = Object.entries({ AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, AUTHENTIC_MLC_WEIGHTS: weights })
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length) throw new Error(`the share build needs the engine built in: set ${missing.join(", ")}`);
+}
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(`${dist}/engine`, { recursive: true });
+for (const f of ["src/popup/popup.html", "src/popup/popup.css", "src/options/options.html", "src/options/options.css", "src/shared/controls.css", "src/offscreen/offscreen.html"]) {
+  cpSync(f, `${dist}/${f.split("/").pop()}`);
+}
+cpSync("icons", `${dist}/icons`, { recursive: true });
+const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
+if (share) {
+  const sites = JSON.parse(readFileSync("src/shared/sites.json", "utf8")).sites.flatMap((s) => [s.site, ...(s.also ?? [])]);
+  Object.assign(manifest, {
+    name: "Authentic: Detect AI Text",
+    short_name: "Authentic",
+    description: "Labels posts and docs that read as AI-written. The model runs on your GPU in Chrome; text never leaves your browser.",
+    permissions: ["storage", "activeTab", "offscreen", "scripting"],
+    optional_host_permissions: ["https://*/*", "http://*/*"],
+  });
+  delete manifest.host_permissions;
+  manifest.content_scripts[0].matches = sites.map((s) => `https://*.${s}/*`);
+  for (const f of ["store/NOTICE.md", "store/LICENSE-Apache-2.0.txt"]) cpSync(f, `${dist}/${f.split("/").pop()}`);
+  const popup = readFileSync("src/popup/popup.html", "utf8").replace(/ *<!-- dev\b[\s\S]*?<!-- \/dev -->\n/g, "");
+  if (popup.includes("<!-- dev")) throw new Error("popup.html: unmatched <!-- dev --> marker");
+  writeFileSync(`${dist}/popup.html`, popup);
+}
+writeFileSync(`${dist}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
+
+// Real files, never links: a build must keep working when the inputs it was made from go away (scratch folders get
+// cleaned). realpathSync follows a link to its file; weights are hard-linked where possible, which keeps their data.
+const engine = { tvmjs: false, wasm: false, weights: false };
+if (tvmjs) cpSync(realpathSync(tvmjs), `${dist}/engine/tvmjs.bundle.js`), (engine.tvmjs = true);
+else writeFileSync(`${dist}/engine/tvmjs.bundle.js`, 'console.error("built without AUTHENTIC_TVMJS");\n');
+if (wasm) cpSync(realpathSync(wasm), `${dist}/engine/model.wasm`), (engine.wasm = true);
+if (weights) {
+  mkdirSync(`${dist}/engine/weights`);
+  for (const f of readdirSync(weights)) {
+    const src = realpathSync(join(weights, f));
+    if (!statSync(src).isFile()) continue;
+    try {
+      linkSync(src, `${dist}/engine/weights/${f}`);
+    } catch {
+      cpSync(src, `${dist}/engine/weights/${f}`);
+    }
+  }
+  engine.weights = existsSync(`${dist}/engine/weights/tensor-cache.json`);
+}
+console.log(`in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : "no"}`).join(", ")}`);
+
+const options = {
+  entryPoints: {
+    content: "src/content/main.ts",
+    background: "src/background/main.ts",
+    popup: "src/popup/popup.ts",
+    options: "src/options/options.ts",
+    offscreen: "src/offscreen/main.ts",
+  },
+  bundle: true,
+  outdir: dist,
+  format: "iife",
+  target: "chrome120",
+  sourcemap: "inline",
+  logLevel: "info",
+  define: { __SHARE__: String(share) },
+  // the share build folds the dev-only branches away (no server code ships), keeping names readable for review
+  ...(share ? { minifySyntax: true, sourcemap: false } : {}),
+};
+
+if (watch) {
+  const ctx = await context(options);
+  await ctx.watch();
+} else {
+  await build(options);
+  if (process.argv.includes("--zip")) {
+    mkdirSync("release", { recursive: true });
+    const zip = resolve(`release/authentic-${manifest.version}.zip`);
+    rmSync(zip, { force: true });
+    // the 4-bit weight shards barely compress, so they are stored as they are
+    execFileSync("zip", ["-r", "-q", "-X", "-n", ".bin", zip, "."], { cwd: dist });
+    console.log(`${zip}: ${(statSync(zip).size / 1e9).toFixed(2)} GB`);
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MLC v1-f WebGPU</title>
+<!-- Served by serve.mjs from a folder holding: tvmjs.bundle.js, model.wasm, weights/ (the converted model), seqs.json (from the prep pickle). See ../README.md. -->
+<pre id="log"></pre>
+<script src="tvmjs.bundle.js"></script>
+<script type="module">
+const log = (...a) => { const s = a.join(" "); console.log(s); document.getElementById("log").textContent += s + "\n"; };
+window.result = null;
+const fail = (e) => { log("ERROR " + (e?.stack ?? e)); window.result = { error: String(e?.stack ?? e) }; };
+try {
+  const t0 = performance.now();
+  const wasm = new Uint8Array(await (await fetch("model.wasm")).arrayBuffer());
+  const tvm = await tvmjs.instantiate(wasm, tvmjs.createPolyfillWASI(), (m) => log("[tvm] " + m));
+  const gpu = await tvmjs.detectGPUDevice();
+  log("adapter", JSON.stringify(gpu.adapterInfo ?? {}));
+  tvm.initWebGPU(gpu.device);
+  const dev = tvm.webgpu();
+  await tvm.fetchTensorCache(new URL("weights/", location.href).href, dev, "authentic-mlc", "cache");
+  tvm.beginScope();
+  const vm = tvm.detachFromCurrentScope(tvm.createVirtualMachine(dev));
+  await tvm.asyncLoadWebGPUPipelines(vm.getInternalModule());
+  const md = JSON.parse(vm.getFunction("_metadata")().toString());
+  const params = tvm.detachFromCurrentScope(tvm.getParamsFromCacheByName(md.params.map((p) => p.name)));
+  const S = (...v) => tvm.makeShapeTuple(v);
+  const I0 = new tvmjs.Scalar(0, "int64");
+  const g = (n) => tvm.detachFromCurrentScope(tvm.getGlobalFunc(n));
+  const add = g("vm.builtin.kv_state_add_sequence"), rm = g("vm.builtin.kv_state_remove_sequence");
+  const begin = g("vm.builtin.kv_state_begin_forward"), end = g("vm.builtin.kv_state_end_forward");
+  const embed = tvm.detachFromCurrentScope(vm.getFunction("embed"));
+  const score = tvm.detachFromCurrentScope(vm.getFunction("score"));
+  const kv = tvm.detachFromCurrentScope(vm.getFunction("create_tir_paged_kv_cache")(S(1), S(4096), S(512), S(16), S(0)));
+  const rnn = tvm.detachFromCurrentScope(vm.getFunction("create_rnn_state")(S(1), S(1)));
+  tvm.endScope();
+  log(`loaded in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+
+  async function run(seq) {
+    const n = seq.length;
+    tvm.beginScope();
+    const ids = tvm.empty([n], "int32", dev).copyFrom(Int32Array.from(seq));
+    const e = embed(ids, params);
+    const e3 = e.view([1, n, e.shape[1]]);
+    for (const st of [kv, rnn]) { add(st, I0); begin(st, S(0), S(n)); }
+    const r = score(e3, kv, rnn, params);
+    end(rnn); end(kv);
+    const doc = tvm.empty([1, 2], "float32", tvm.cpu()).copyFrom(r.get(0));
+    const tok = tvm.empty([1, n, 3], "float32", tvm.cpu()).copyFrom(r.get(1));
+    await dev.sync();
+    const out = { doc: Array.from(doc.toArray()), tok: tok.toArray() };
+    rm(kv, I0); rm(rnn, I0);
+    tvm.endScope();
+    return out;
+  }
+
+  const { jobs, seqs } = await (await fetch("seqs.json")).json();
+  await run(seqs[0]); await run(seqs[0]);  // warm-up
+  const docs = [], toks = [];
+  let ntok = 0; const ta = performance.now();
+  for (const s of seqs) { const o = await run(s); docs.push(o.doc); toks.push(Array.from(o.tok.slice(0, 30))); ntok += s.length; }
+  const accSec = (performance.now() - ta) / 1000;
+  log(`accuracy pass: ${seqs.length} sequences, ${ntok} tokens in ${accSec.toFixed(1)}s = ${(ntok / accSec).toFixed(0)} tok/s`);
+
+  const long = seqs.find((s) => s.length >= 512);
+  const bench = {};
+  for (const L of [128, 256, 512]) {
+    const ts = [];
+    for (let i = 0; i < 7; i++) { const t = performance.now(); await run(long.slice(0, L)); ts.push(performance.now() - t); }
+    ts.sort((a, b) => a - b);
+    bench[L] = { median_ms: ts[3], tok_s: L / (ts[3] / 1000) };
+    log(`${L} tokens: median ${ts[3].toFixed(0)} ms = ${(L / (ts[3] / 1000)).toFixed(0)} tok/s`);
+  }
+  window.result = { jobs, docs, toks, accSec, ntok, bench };
+} catch (e) { fail(e); }
+</script>
