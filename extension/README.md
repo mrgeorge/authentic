@@ -191,8 +191,9 @@ To try it, load `dist-share/` unpacked, or send the zip: testers unzip it, turn 
 https://authentic.mattneligeorge.com/privacy/.
 
 `node e2e/share-smoke.mjs` checks the build without a GPU (permissions, popup, the message when WebGPU is missing);
-`--gpu` also loads the model and scores two synthetic posts. `node e2e/store-screenshots.mjs` remakes the store's
-screenshots in `store/screenshots/`, with the real model on the GPU.
+`--gpu` also loads the model and scores two synthetic posts. `node e2e/store-screenshots.mjs` remakes the captures
+in `store/captures/` with the real model on the GPU, and `node e2e/store-slides.mjs` (no GPU) frames them with
+headlines into the store's screenshots in `store/screenshots/`.
 
 ## What you'll see
 
