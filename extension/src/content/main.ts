@@ -141,6 +141,7 @@ class Labeller {
   }
 
   private onMessage(m: ToContent) {
+    if (m.type === "loading") return this.overlay.setLoading(m.progress);
     for (const u of this.byId.values()) {
       if (u.hash !== m.hash || u.state !== "pending") continue;
       if (m.type === "result") {

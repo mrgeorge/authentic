@@ -129,8 +129,9 @@ Leave it out to load the weights from an http(s) folder instead: set that folder
 is fetched once into the browser's cache.
 
 In the popup, choose **In this browser**. The first page then loads the model into an offscreen document of
-the extension, and the popup shows progress. Loading takes about 4 s for v1-j (2 s for v1-f) from the built-in copy on an M4 Pro, and
-longer the first time from a URL.
+the extension. While it loads, the toolbar button shows the percentage, waiting chips on the page read "Loading
+model" with a bar that fills, and the popup has a bar too (`watchLoad` in `src/background/main.ts`). Loading takes about
+5 s for v1-j (2 s for v1-f) from the built-in copy on an M4 Pro, and longer the first time from a URL.
 
 - **How it scores.** `src/engine/` is the scorer the server runs, ported to TypeScript: canon-3 (canon-2
   after folding Greek and Cyrillic look-alikes back to Latin, against the homoglyph attack), the Qwen3.5
@@ -226,7 +227,8 @@ Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits
   into an installed Firefox over Marionette (Playwright's Firefox can't load add-ons), waits for badges on the
   fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU. In
   Firefox 162 on an M4 Pro, the 13 texts get the same verdicts as in Chrome, P(AI) within 0.0001 and the same
-  spans. Loading takes about 70 s from the built-in copy (4 s in Chrome), and scoring is about 1.9× slower.
+  spans. Loading takes about 70 s from the built-in copy (5 s in Chrome), and scoring is about 1.9× slower. The
+  load's progress stops at about 93% for its last 25 s or so.
 - **No shareable build yet.** Mozilla's store takes add-ons of at most 200 MB, so a Firefox package can't carry
   the 1 GB of weights. It would have to download them once into the browser's cache instead.
   `npx web-ext lint -s <dir>` checks a build without its weights (it refuses files that size). It warns about one

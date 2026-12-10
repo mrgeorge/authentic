@@ -31,6 +31,7 @@ interface Engine {
   dispose(): void;
 }
 
+const WEIGHTS_SHARE = 0.95; // of the load progress: fetching weights; the rest is compiling GPU shaders
 const VOCAB_CHUNK = 128; // positions per vocab_stats call: 128 x 248,320 float32 logits is 127 MB on the GPU
 
 let status: EngineStatus = { state: "idle", progress: 0, text: "not loaded" };
@@ -92,8 +93,11 @@ async function load(url: string): Promise<Engine> {
   const ai = gpu.adapterInfo ?? {};
   status.adapter = [ai.vendor, ai.architecture].filter(Boolean).join(" ") || "unknown adapter";
   tvm.initWebGPU(gpu.device);
+  // tvmjs reports the weights from 0 to 1, then the GPU shaders from 0 to 1 again: make it one rising progress,
+  // the weights taking nearly all of it
   tvm.registerInitProgressCallback((r: { progress: number; text: string }) => {
-    status = { ...status, progress: r.progress, text: r.text.replace(/ It can take a while.*$/, "") };
+    const progress = /GPU shader modules/.test(r.text) ? WEIGHTS_SHARE + (1 - WEIGHTS_SHARE) * r.progress : WEIGHTS_SHARE * r.progress;
+    status = { ...status, progress: Math.max(status.progress, progress), text: r.text.replace(/ It can take a while.*$/, "") };
   });
   const dev = tvm.webgpu();
   const direct = url.startsWith(chrome.runtime.getURL(""));

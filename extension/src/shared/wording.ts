@@ -57,6 +57,12 @@ export function badgeLabel(r: ScoreResult): string {
   return CHIP_LABEL[r.verdict];
 }
 
+/** A waiting chip while the in-browser model loads (progress 0-1). */
+export const LOADING_LABEL = "Loading model";
+export function loadingTitle(progress: number): string {
+  return `Loading the model onto your GPU: ${Math.floor(progress * 100)}%. It loads once, then stays loaded while the browser is open.`;
+}
+
 export const SHORT_TITLE = "Under 75 words: too little text to tell. Nothing was sent to the scorer.";
 
 /** Hover text and the first line of the card: verdict plus uncertainty. */

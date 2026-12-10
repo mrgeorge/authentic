@@ -56,6 +56,7 @@ chrome.storage.onChanged.addListener((changes) => {
 async function scoreBatch(items: { id: string; text: string }[]): Promise<ScoreResponse> {
   const s = await getSettings();
   if (!__SHARE__ && s.backend !== "browser") return scoreOnServer(items, s.port);
+  void watchLoad();
   const res = await callEngine<ScoreResponse | { error: string } | undefined>({
     target: "offscreen",
     type: "score",
@@ -81,9 +82,54 @@ async function scoreOnServer(items: { id: string; text: string }[], port: number
 // The toolbar button: `action` in Manifest V3, `browserAction` in the Firefox build's V2.
 const action = chrome.action ?? chrome.browserAction;
 
-function setOffline(offline: boolean) {
-  action.setBadgeText({ text: offline ? "off" : "" })?.catch(() => {});
-  if (offline) action.setBadgeBackgroundColor({ color: "#888" })?.catch(() => {});
+let offline = false;
+
+function setOffline(off: boolean) {
+  offline = off;
+  if (!off && loading !== null) return; // the load percentage stays until the model is in
+  action.setBadgeText({ text: off ? "off" : "" })?.catch(() => {});
+  if (off) action.setBadgeBackgroundColor({ color: "#888" })?.catch(() => {});
+}
+
+// ------------------------------------------------------------------------------------------ load progress
+
+// While the in-browser model loads, the toolbar button shows how far it has got, and the pages' waiting chips show a
+// bar (src/content/overlay.ts). Loading starts with the first text to score, or when the popup opens.
+let loading: number | null = null;
+let watching = false;
+
+function setLoading(progress: number | null) {
+  const shown = progress === null ? null : Math.floor(progress * 100);
+  if (shown === (loading === null ? null : Math.floor(loading * 100))) return;
+  loading = progress;
+  for (const c of ports.keys()) send(c, { type: "loading", progress });
+  if (progress !== null) {
+    action.setBadgeText({ text: `${shown}%` })?.catch(() => {});
+    action.setBadgeBackgroundColor({ color: "#2563eb" })?.catch(() => {});
+  } else if (!offline) {
+    action.setBadgeText({ text: "" })?.catch(() => {});
+  }
+}
+
+/** Follows the engine's load until it is ready or has failed. One at a time. */
+async function watchLoad() {
+  if (watching) return;
+  watching = true;
+  try {
+    for (;;) {
+      const s = await getSettings();
+      if (!__SHARE__ && s.backend !== "browser") break;
+      const st = await engineStatus(s, true);
+      if (st.state !== "loading") break;
+      setLoading(st.progress);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  } catch {
+    // the engine's host went away (the backend changed): nothing is loading
+  } finally {
+    watching = false;
+    setLoading(null);
+  }
 }
 
 function schedule(delay = BATCH_DELAY_MS) {
@@ -124,6 +170,7 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "authentic") return;
   const client = String(nextClient++);
   ports.set(client, port);
+  if (loading !== null) send(client, { type: "loading", progress: loading });
   port.onMessage.addListener((msg: ToBackground) => {
     if (msg.type === "want") {
       const hit = scheduler.want(client, msg.hash, msg.text, msg.priority);
@@ -162,6 +209,7 @@ chrome.runtime.onMessage.addListener((msg: Request, _sender, reply) => {
           max_chars: 60_000,
         };
         if (engine.state === "error") setOffline(true);
+        if (engine.state === "loading") void watchLoad();
         reply(engine.state === "error" ? { ok: false, error: engine.error, engine } : { ok: true, health: h, engine });
       } catch (e) {
         reply({ ok: false, error: String((e as Error)?.message ?? e) });

@@ -69,7 +69,9 @@ export type ToBackground =
 /** Background -> content script. */
 export type ToContent =
   | { type: "result"; hash: string; result: ScoreResult }
-  | { type: "error"; hash: string; error: string };
+  | { type: "error"; hash: string; error: string }
+  // the in-browser model is loading (progress 0-1), or no longer is (null): waiting chips show it
+  | { type: "loading"; progress: number | null };
 
 /** 0: in the viewport, 1: near it (scored after everything in view). */
 export type Priority = 0 | 1;

@@ -21,6 +21,8 @@ import { unsupported,
   calibrationLines,
   caveatLine,
   involvementLine,
+  LOADING_LABEL,
+  loadingTitle,
   percentages,
   scoreScale,
   spanMix,
@@ -77,6 +79,10 @@ const BADGE_CSS = `
 .weak .dot, .error .dot { background: transparent; border: 1.5px solid var(--tone); }
 .pending .dot { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
+.load { display: block; width: 44px; height: 4px; border-radius: 2px; overflow: hidden; flex: none;
+  background: color-mix(in srgb, var(--tone) 28%, var(--bg)); }
+.load i { display: block; height: 100%; background: var(--tone); transition: width .35s ease-out; }
+.loading { cursor: default; }
 `;
 
 const CHIP_CSS = `
@@ -174,6 +180,7 @@ export class Overlay {
   readonly host: HTMLElement;
   private layer: HTMLElement;
   private views = new Map<number, View>();
+  private loading: number | null = null; // the in-browser model's load progress, while it loads
   private frame = 0;
   private interval: ReturnType<typeof setInterval>;
   private onScroll = () => this.schedule();
@@ -244,6 +251,24 @@ export class Overlay {
     this.schedule();
   }
 
+  /** The model's load progress (0-1), or null once it has loaded: waiting badges show it as a bar. */
+  setLoading(progress: number | null) {
+    this.loading = progress;
+    for (const v of this.views.values()) {
+      if (v.model.state !== "pending") continue;
+      const fill = v.badge.querySelector<HTMLElement>(".load i");
+      if (progress !== null && fill) {
+        // the same bar, moved along, so it slides rather than redraws
+        fill.style.width = `${Math.round(progress * 100)}%`;
+        v.badge.title = loadingTitle(progress);
+        v.badge.setAttribute("aria-label", v.badge.title);
+      } else {
+        this.renderBadge(v);
+      }
+    }
+    this.schedule(); // a waiting badge's width changes with its label
+  }
+
   remove(id: number) {
     const v = this.views.get(id);
     if (!v) return;
@@ -290,6 +315,17 @@ export class Overlay {
     const inline = !!v.chip;
     badge.replaceChildren(el("span", "dot"));
     badge.removeAttribute("aria-expanded");
+    if (m.state === "pending" && this.loading !== null) {
+      badge.className = "badge pending loading tone-idle";
+      badge.title = loadingTitle(this.loading);
+      const fill = el("i");
+      fill.style.width = `${Math.round(this.loading * 100)}%`;
+      const bar = el("span", "load");
+      bar.append(fill);
+      badge.append(el("span", "", LOADING_LABEL), bar);
+      badge.setAttribute("aria-label", badge.title);
+      return;
+    }
     if (m.state === "pending") {
       badge.className = "badge pending tone-idle";
       badge.title = "Reading this text…";

@@ -9,6 +9,7 @@ import {
   caveatLine,
   UNSUPPORTED,
   engineFailure,
+  loadingTitle,
   unsupported,
   involvementLine,
   percentages,
@@ -143,5 +144,13 @@ describe("engine failure", () => {
     for (const m of Object.values(UNSUPPORTED)) expect(unsupported(m)).toBe(true);
     expect(unsupported("device lost")).toBe(false);
     expect(unsupported(undefined)).toBe(false);
+  });
+});
+
+describe("loadingTitle", () => {
+  it("gives whole percentages, never rounding up to 100 before the end", () => {
+    expect(loadingTitle(0)).toMatch(/: 0%\./);
+    expect(loadingTitle(0.379)).toMatch(/: 37%\./);
+    expect(loadingTitle(0.999)).toMatch(/: 99%\./);
   });
 });
