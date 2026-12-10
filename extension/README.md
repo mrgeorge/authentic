@@ -219,6 +219,9 @@ Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits
   `build.mjs`).
 - **The local server** accepts `moz-extension://` origins too. Firefox gives each install its own UUID, shown in
   `about:debugging` as the "Internal UUID": `--extension-id <that uuid>` pins the server to it.
+- **Testing it.** `node e2e/firefox-engine.mjs` is `e2e/browser-engine.mjs` for Firefox: it loads `dist-firefox/`
+  into an installed Firefox over WebDriver BiDi (Playwright's Firefox can't load add-ons), waits for badges on the
+  fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU.
 - **No shareable build yet.** Mozilla's store takes add-ons of at most 200 MB, so a Firefox package can't carry
   the 1 GB of weights. It would have to download them once into the browser's cache instead.
   `npx web-ext lint -s <dir>` checks a build without its weights (it refuses files that size). It warns about one
