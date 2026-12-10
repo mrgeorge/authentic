@@ -67,6 +67,20 @@ if (share) {
 if (firefox) toFirefox(manifest);
 writeFileSync(`${dist}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
 
+/**
+ * tvmjs asks every GPU for 10 storage buffers per shader stage, and gives up if the adapter offers fewer. Firefox on
+ * Macs offers 9. Of the model's kernels, only four KV-cache attention kernels bind 10 (prefill over cached pages,
+ * tree attention). tvmjs creates those only when first called, and the engine never calls them: each window is a
+ * fresh sequence with no cached prefix, so prefill takes the 9-buffer ragged kernel. So in Firefox, ask for what
+ * the adapter has, up to 10. Were a 10-buffer kernel ever called, it would fail with a WebGPU error, not mis-score.
+ * Checked against Chrome on the fixtures by e2e/firefox-engine.mjs (README, "Firefox").
+ */
+function forFirefox(js) {
+  const asked = "const requiredMaxStorageBuffersPerShaderStage = 10;";
+  if (!js.includes(asked)) throw new Error(`AUTHENTIC_TVMJS: no "${asked}" to adapt for Firefox (a newer tvmjs?)`);
+  return js.replace(asked, "const requiredMaxStorageBuffersPerShaderStage = Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage);");
+}
+
 /** The Chrome manifest as a Firefox Manifest V2 one. V2, because only V2 lets the background page stay loaded, and
  * the engine in it holds the model in GPU memory (a V3 background page is unloaded when idle). */
 function toFirefox(m) {
@@ -92,7 +106,8 @@ function toFirefox(m) {
 // Real files, never links: a build must keep working when the inputs it was made from go away (scratch folders get
 // cleaned). realpathSync follows a link to its file; weights are hard-linked where possible, which keeps their data.
 const engine = { tvmjs: false, wasm: false, weights: false };
-if (tvmjs) cpSync(realpathSync(tvmjs), `${dist}/engine/tvmjs.bundle.js`), (engine.tvmjs = true);
+if (tvmjs && firefox) writeFileSync(`${dist}/engine/tvmjs.bundle.js`, forFirefox(readFileSync(realpathSync(tvmjs), "utf8"))), (engine.tvmjs = true);
+else if (tvmjs) cpSync(realpathSync(tvmjs), `${dist}/engine/tvmjs.bundle.js`), (engine.tvmjs = true);
 else writeFileSync(`${dist}/engine/tvmjs.bundle.js`, 'console.error("built without AUTHENTIC_TVMJS");\n');
 if (wasm) cpSync(realpathSync(wasm), `${dist}/engine/model.wasm`), (engine.wasm = true);
 if (weights) {

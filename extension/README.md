@@ -209,6 +209,9 @@ Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits
 - **WebGPU.** Firefox turns it on by default from version 141 on Windows and 145 on Apple Silicon Macs (147 on
   every Mac). On Linux and Android it is still off unless you turn it on, so there the in-browser scorer reports
   that WebGPU is missing.
+- **Nine storage buffers.** Firefox on a Mac lets a shader bind 9 storage buffers, where tvmjs asks for 10, so the
+  build lowers tvmjs's request to what the GPU offers (`forFirefox` in `build.mjs`). The four kernels that bind 10
+  are KV-cache attention the engine never calls, since every window starts a fresh sequence.
 - **Where the model runs.** Firefox has no offscreen documents, but its background page has a DOM and WebGPU. So
   the engine (`src/engine/host.ts`) runs in the background page (`src/background/engine-inline.ts`), not in an
   offscreen document (`engine-offscreen.ts`). The build is **Manifest V2** for this: only a V2 background page
@@ -220,8 +223,10 @@ Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits
 - **The local server** accepts `moz-extension://` origins too. Firefox gives each install its own UUID, shown in
   `about:debugging` as the "Internal UUID": `--extension-id <that uuid>` pins the server to it.
 - **Testing it.** `node e2e/firefox-engine.mjs` is `e2e/browser-engine.mjs` for Firefox: it loads `dist-firefox/`
-  into an installed Firefox over WebDriver BiDi (Playwright's Firefox can't load add-ons), waits for badges on the
-  fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU.
+  into an installed Firefox over Marionette (Playwright's Firefox can't load add-ons), waits for badges on the
+  fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU. In
+  Firefox 162 on an M4 Pro, the 13 texts get the same verdicts as in Chrome, P(AI) within 0.0001 and the same
+  spans. Loading takes about 70 s from the built-in copy (4 s in Chrome), and scoring is about 1.9× slower.
 - **No shareable build yet.** Mozilla's store takes add-ons of at most 200 MB, so a Firefox package can't carry
   the 1 GB of weights. It would have to download them once into the browser's cache instead.
   `npx web-ext lint -s <dir>` checks a build without its weights (it refuses files that size). It warns about one
