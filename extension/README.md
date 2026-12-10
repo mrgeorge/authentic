@@ -193,7 +193,9 @@ https://authentic.mattneligeorge.com/privacy/.
 `node e2e/share-smoke.mjs` checks the build without a GPU (permissions, popup, the message when WebGPU is missing);
 `--gpu` also loads the model and scores two synthetic posts. `node e2e/store-screenshots.mjs` remakes the captures
 in `store/captures/` with the real model on the GPU, and `node e2e/store-slides.mjs` (no GPU) frames them with
-headlines into the store's screenshots in `store/screenshots/`.
+headlines into the store's screenshots in `store/screenshots/`. `node e2e/store-video.mjs` (GPU and ffmpeg) records the
+extension labelling the same pages live and makes the store's promo video, `store/video/authentic-demo.mp4`, for
+YouTube.
 
 ## What you'll see
 
