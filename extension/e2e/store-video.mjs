@@ -1,12 +1,13 @@
 // The store's promo video (it takes a YouTube link): the built extension (dist/, with the in-browser engine)
-// labelling the synthetic pages fixtures/store-feed.html and fixtures/store-doc.html with the real model, live, on
-// this machine's GPU, framed with captions and title cards like the store screenshots (e2e/store-slides.mjs).
+// labelling the synthetic pages fixtures/store-video-feed.html and fixtures/store-doc.html with the real model, live,
+// on this machine's GPU, with "Always show highlights" on, framed with captions and title cards like the store screenshots (e2e/store-slides.mjs).
 //
 //   node e2e/store-video.mjs     (build first with AUTHENTIC_TVMJS, AUTHENTIC_MLC_WASM, AUTHENTIC_MLC_WEIGHTS; needs ffmpeg)
 //
 // Writes store/video/authentic-demo.mp4 (1920x1080, 30 fps, no sound). Every label is the model's own verdict, scored
 // while the page is recorded: the model is loaded first on another page, so nothing on these pages is cached. The
-// recording runs in real time. The pointer is drawn into the page, since a headless browser has none.
+// recording runs in real time. The pointer is drawn into the page, since a headless browser has none. The activity
+// scene near the end is a still of the options page over example data (e2e/store-activity.mjs), and says so.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,9 +25,10 @@ mkdirSync(outDir, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "authentic-video-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Layout of the 1920x1080 frame: a caption on top, the browser window below; the 1280x800 page (recorded at 2x) is
-// scaled to 1376x860.
-const W = 1920, H = 1080, PAGE = { w: 1376, h: 860 }, WIN = { x: 272, y: 150, bar: 36 };
+// Layout of the 1920x1080 frame: the caption on the left, a narrow browser window on the right, so the feed fills
+// it. The 700x760 page (recorded at 2x) is scaled to 860x934.
+const VIEW = { width: 700, height: 760 };
+const W = 1920, H = 1080, PAGE = { w: 860, h: 934 }, WIN = { x: 940, y: 55, bar: 36 };
 
 // ---- 1. Record --------------------------------------------------------------------------------------------------
 
@@ -36,7 +38,7 @@ const profile = mkdtempSync(join(tmpdir(), "authentic-video-profile-"));
 const context = await chromium.launchPersistentContext(profile, {
   channel: "chromium",
   headless: true,
-  viewport: { width: 1280, height: 800 },
+  viewport: VIEW,
   deviceScaleFactor: 2,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--enable-unsafe-webgpu"],
 });
@@ -98,7 +100,7 @@ const scrollBy = (page, dy, ms) =>
 let code = 0;
 try {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  await sw.evaluate(() => chrome.storage.local.set({ settings: { backend: "browser", modelUrl: "", sites: { "127.0.0.1": true } } }));
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { backend: "browser", modelUrl: "", sites: { "127.0.0.1": true }, alwaysSpans: true } }));
 
   // Load the model on another page, so the recorded pages are scored live and nothing on them is cached.
   const warm = await context.newPage();
@@ -109,13 +111,14 @@ try {
   console.log("  model loaded");
 
   const page = await context.newPage();
-  await page.goto(`http://127.0.0.1:${PORT}/store-feed.html`);
+  await page.goto(`http://127.0.0.1:${PORT}/store-video-feed.html`);
   await startCast(page);
   mark("feed");
-  await sleep(2400);
-  await scrollBy(page, 1500, 4400);
-  await sleep(900);
-  await scrollBy(page, -1500, 1500);
+  await sleep(2600);
+  const depth = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  await scrollBy(page, depth, 6500);
+  await sleep(1200);
+  await scrollBy(page, -depth, 1600);
   await sleep(400);
 
   mark("details");
@@ -162,7 +165,12 @@ const CSS = `
     background: radial-gradient(60% 70% at 100% 0%, rgba(13,148,136,.10), transparent 70%),
                 radial-gradient(50% 60% at 0% 100%, rgba(13,148,136,.06), transparent 70%); }
   mark { color: inherit; background: #f5d0fe; border-radius: 8px; padding: 0 .12em; }
-  .cap { position: absolute; left: 0; right: 0; top: 46px; text-align: center; font-size: 60px; font-weight: 800; letter-spacing: -.035em; }
+  .side { position: absolute; left: 120px; top: 0; bottom: 0; width: 740px; display: flex; flex-direction: column; justify-content: center; }
+  .logo { position: absolute; left: 120px; top: 64px; display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+  .logo img { width: 46px; height: 46px; border-radius: 11px; }
+  .cap { font-size: 76px; font-weight: 800; letter-spacing: -.035em; line-height: 1.08; }
+  .eg { font-size: 22px; font-weight: 600; color: #7a868c; margin-top: 26px; }
+  .capsub { font-size: 32px; line-height: 1.4; color: #4a5a62; margin-top: 30px; }
   .win { position: absolute; left: ${WIN.x}px; top: ${WIN.y}px; width: ${PAGE.w}px; height: ${PAGE.h + WIN.bar}px; border-radius: 14px;
     background: #fff; box-shadow: 0 0 0 1px rgba(15,26,31,.10), 0 30px 70px rgba(15,26,31,.18); overflow: hidden; }
   .bar { height: ${WIN.bar}px; background: #ecebe7; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
@@ -171,17 +179,22 @@ const CSS = `
   .brand { display: flex; align-items: center; gap: 30px; font-size: 104px; font-weight: 800; letter-spacing: -.04em; }
   .brand img { width: 120px; height: 120px; border-radius: 26px; }
   .big { font-size: 76px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin-top: 56px; }
-  .sub { font-size: 34px; color: #4a5a62; margin-top: 30px; }
+  .sub { font-size: 38px; color: #4a5a62; margin-top: 30px; font-style: italic; }
   .ticks { display: flex; gap: 44px; margin-top: 54px; font-size: 32px; font-weight: 650; }
   .ticks span::before { content: "✓"; color: #0d9488; font-weight: 800; margin-right: 12px; }
 `;
-const backdrop = (caption) => `<div class="cap">${caption}</div><div class="win"><div class="bar"><i></i><i></i><i></i></div></div>`;
+const backdrop = (caption, sub, note = "") => `<div class="logo"><img src="${icon}">Authentic</div>
+  <div class="side"><div class="cap">${caption}</div><div class="capsub">${sub}</div>${note}</div>
+  <div class="win"><div class="bar"><i></i><i></i><i></i></div></div>`;
 const CARDS = {
   intro: `<div class="card"><div class="brand"><img src="${icon}">Authentic</div>
-    <div class="big">Spot <mark>AI‑written</mark> posts as you scroll</div></div>`,
-  feed: backdrop(`Labels appear ${"<mark>as you scroll</mark>"}`),
-  details: backdrop(`Click a label to see ${"<mark>which passages</mark>"} read as AI`),
-  doc: backdrop(`Docs and articles, ${"<mark>section by section</mark>"}`),
+    <div class="big">Spot <mark>AI‑written</mark> posts as you scroll</div>
+    <div class="sub">No delving required.</div></div>`,
+  feed: backdrop("Labels appear<br><mark>as you scroll</mark>", "The passages that read as AI light up. Rich tapestries included."),
+  details: backdrop("Click a label<br>for <mark>the details</mark>", "How strong the signal is, and how much of the text reads as AI."),
+  activity: backdrop("How much of<br><mark>your feed</mark> reads as AI?", "A week of reading at a glance, site by site. Only counts are kept, on your computer.",
+    `<div class="eg">Example data</div>`),
+  doc: backdrop("Docs and articles,<br><mark>section by section</mark>", "Notion, Medium, Substack, GitHub and more."),
   outro: `<div class="card"><div class="brand" style="font-size:84px"><img src="${icon}" style="width:96px;height:96px;border-radius:21px">Authentic</div>
     <div class="big" style="margin-top:48px">Runs on <mark>your device</mark>.<br>Nothing leaves your browser.</div>
     <div class="ticks"><span>No account</span><span>No tracking</span><span>Free and open source</span></div></div>`,
@@ -220,6 +233,14 @@ const scene = (name, t0, t1) => {
 };
 still("intro", 2.6);
 for (let i = 0; i < marks.length - 1; i++) if (marks[i].scene !== "cut") scene(marks[i].scene, marks[i].t, marks[i + 1].t);
+// The activity view (e2e/store-activity.mjs): a still, since its counts are example data, not this recording's.
+const activity = join(root, "store/captures/activity-page.png");
+if (existsSync(activity)) {
+  const f = join(work, `part-${parts.length}.mp4`);
+  ff("-loop", "1", "-t", "4", "-i", join(work, "activity.png"), "-loop", "1", "-t", "4", "-i", activity,
+    "-filter_complex", `[1]scale=${PAGE.w}:${PAGE.h}:flags=lanczos[p];[0][p]overlay=${WIN.x}:${WIN.y + WIN.bar}`, ...ENC, f);
+  parts.push(f);
+}
 still("outro", 3.6);
 // Join with short crossfades.
 const durs = parts.map((p) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p]).toString()));

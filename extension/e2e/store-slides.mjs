@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const out = join(root, "store/screenshots");
 mkdirSync(out, { recursive: true });
 const png = (p) => `data:image/png;base64,${readFileSync(join(root, p)).toString("base64")}`;
-const cap = Object.fromEntries(["feed", "details", "doc", "popup"].map((n) => [n, png(`store/captures/${n}.png`)]));
+const cap = Object.fromEntries(["feed", "details", "doc", "popup", "activity"].map((n) => [n, png(`store/captures/${n}.png`)]));
 const icon = png("icons/icon-128.png");
 
 // Site logos (Simple Icons paths, as in the popup), drawn in one ink colour; LinkedIn keeps its monogram.
@@ -32,7 +32,7 @@ const logo = ([site, name]) => {
 /** A crop of a capture at 1:1 ([x, y, w, h] in the capture's pixels), placed at left, top on the slide. */
 const crop = (img, [x, y, w, h], left, top, cls = "") =>
   `<div class="shot ${cls}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px;` +
-  `background:url(${img}) -${x}px -${y}px / 1280px 800px no-repeat"></div>`;
+  `background:url(${img}) -${x}px -${y}px no-repeat"></div>`;
 const hl = (s) => `<mark>${s}</mark>`;
 const checks = (items) => `<ul class="checks">${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
 const brand = `<div class="brand"><img src="${icon}"><span>Authentic</span></div>`;
@@ -68,6 +68,7 @@ const CSS = `
   .site svg { width: 24px; height: 24px; fill: #33434b; display: block; }
   .site .mono { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; background: #33434b;
     color: var(--paper); font: 800 15px/1 -apple-system, system-ui, sans-serif; letter-spacing: -.04em; }
+  .eg { position: absolute; left: 1022px; top: 272px; font-size: 14px; font-weight: 600; color: var(--muted); }
   .callout { position: absolute; background: var(--ink); color: #fff; font-size: 17px; font-weight: 600; line-height: 1.3;
     padding: 12px 16px; border-radius: 12px; box-shadow: 0 12px 30px rgba(15,26,31,.25); }
   .callout::after { content: ""; position: absolute; width: 14px; height: 14px; background: var(--ink); transform: rotate(45deg); }
@@ -106,14 +107,23 @@ const SLIDES = {
     ${crop(cap.details, [361, 53, 558, 534], 227, 244)}
     ${crop(cap.details, [936, 70, 329, 317], 725, 292)}`,
 
-  // Long documents, section by section.
-  "3-doc": `${brand}
+  // Long documents, section by section. A spare: the store takes five screenshots.
+  "6-doc": `${brand}
     <div class="top">
       <h1 class="wide">Docs and articles, ${hl("section by section")}</h1>
       <p class="sub">Notion pages, Medium and Substack posts, GitHub threads: each section gets its own label.</p>
     </div>
     ${crop(cap.doc, [72, 62, 1168, 520], 56, 254)}
     ${fade(670, 130)}`,
+
+  // The activity view, over a made-up week (e2e/store-activity.mjs), marked as example data.
+  "3-activity": `${brand}
+    <div class="top">
+      <h1 class="wide">How much of ${hl("your feed")} reads as AI?</h1>
+      <p class="sub">A week of reading at a glance, site by site. Only counts are kept, on your computer.</p>
+    </div>
+    ${crop(cap.activity, [0, 0, 728, 526], 276, 262)}
+    <div class="eg">Example data</div>`,
 
   // Privacy: the popup, which says where the model runs.
   "4-private": `${brand}
