@@ -62,7 +62,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     ap.add_argument(
         "--extension-id",
-        help="accept only this extension's origin (default: any chrome-extension://)",
+        help="accept only this extension's origin: a Chrome extension id, or the Firefox add-on's "
+        "internal UUID from about:debugging (default: any chrome-extension:// or moz-extension://)",
     )
     args = ap.parse_args(argv)
 

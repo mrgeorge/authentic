@@ -2,7 +2,8 @@
 
 Privacy rules, enforced here:
 - it is only ever bound to 127.0.0.1 (see `__main__`);
-- a browser request must come from a `chrome-extension://` origin (CORS and an explicit 403 for other
+- a browser request must come from an extension origin, `chrome-extension://` or Firefox's `moz-extension://`
+  (CORS and an explicit 403 for other
   origins, since a web page can send a "simple" POST without a preflight); requests with no Origin header
   (curl, tests) are allowed;
 - request text is never logged: there is no access log of bodies, and errors are logged without inputs.
@@ -23,15 +24,18 @@ from authentic.server.schema import Health, ScoreRequest, ScoreResponse
 
 log = logging.getLogger("authentic.server")
 
-EXTENSION_ORIGIN = r"chrome-extension://[a-p]{32}"
+# Chrome's extension ids are 32 letters a-p; Firefox gives each install of an add-on its own UUID
+FIREFOX_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+EXTENSION_ORIGIN = rf"(chrome-extension://[a-p]{{32}}|moz-extension://{FIREFOX_UUID})"
 
 
 def create_app(scorer: Scorer, extension_id: str | None = None) -> FastAPI:
-    origin = (
-        re.escape(f"chrome-extension://{extension_id}")
-        if extension_id
-        else EXTENSION_ORIGIN
-    )
+    if extension_id is None:
+        origin = EXTENSION_ORIGIN
+    elif re.fullmatch(FIREFOX_UUID, extension_id):
+        origin = re.escape(f"moz-extension://{extension_id}")
+    else:
+        origin = re.escape(f"chrome-extension://{extension_id}")
     allowed = re.compile(f"^{origin}$")
     app = FastAPI(title="authentic /score", version="1", docs_url=None, redoc_url=None)
     app.add_middleware(

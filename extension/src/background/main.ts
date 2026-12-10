@@ -1,11 +1,13 @@
-// Service worker: receives wanted units from content scripts over ports, batches them to the scorer, caches
+// Service worker (Firefox: a persistent background page): receives wanted units from content scripts over ports, batches them to the scorer, caches
 // results by text hash, and sends results back. The scorer is the local /score server (text goes only to
-// http://127.0.0.1:<port>) or, with the "browser" backend, the model itself in an offscreen document of this
-// extension (text never leaves the browser). The shareable build (src/shared/flavor.d.ts) has only the second.
+// http://127.0.0.1:<port>) or, with the "browser" backend, the model itself, in an offscreen document of this
+// extension in Chrome and in this page in Firefox (text never leaves the browser). The shareable build (src/shared/flavor.d.ts) has only the second.
 
 import { addEvents, bucketOf, type ActivityEvent } from "../shared/activity";
 import { getSettings, type Settings } from "../shared/settings";
-import type { EngineStatus, Health, Request, ScoreResponse, ToBackground, ToContent, ToOffscreen } from "../shared/types";
+import type { EngineStatus, Health, Request, ScoreResponse, ToBackground, ToContent } from "../shared/types";
+// ./engine-inline in the Firefox build (build.mjs)
+import { callEngine, closeEngine, engineOpen } from "./engine-offscreen";
 import { Scheduler } from "./scheduler";
 import { syncSiteScripts } from "./sites";
 
@@ -34,42 +36,16 @@ function send(client: string, msg: ToContent) {
 
 // ------------------------------------------------------------------------------------------ browser engine
 
-let creating: Promise<void> | null = null;
-
-async function hasOffscreen(): Promise<boolean> {
-  const docs = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
-  return docs.length > 0;
-}
-
-async function ensureOffscreen() {
-  if (await hasOffscreen()) return;
-  creating ??= chrome.offscreen
-    .createDocument({
-      url: "offscreen.html",
-      reasons: [chrome.offscreen.Reason.WORKERS],
-      justification: "Runs the scoring model on this device with WebGPU, so text is not sent anywhere.",
-    })
-    .finally(() => (creating = null));
-  await creating;
-}
-
-function toOffscreen<T>(msg: ToOffscreen): Promise<T> {
-  return chrome.runtime.sendMessage(msg) as Promise<T>;
-}
-
 async function engineStatus(s: Settings, load: boolean): Promise<EngineStatus> {
-  if (!load && !(await hasOffscreen())) return { state: "idle", progress: 0, text: "not loaded" };
-  await ensureOffscreen();
-  return toOffscreen<EngineStatus>({ target: "offscreen", type: "status", modelUrl: s.modelUrl, load });
+  if (!load && !(await engineOpen())) return { state: "idle", progress: 0, text: "not loaded" };
+  return callEngine<EngineStatus>({ target: "offscreen", type: "status", modelUrl: s.modelUrl, load });
 }
 
 // The engine holds the model in GPU memory; let it go when scoring moves back to the server.
 chrome.storage.onChanged.addListener((changes) => {
   const next = changes.settings?.newValue as Settings | undefined;
   if (next && next.backend !== "browser") {
-    hasOffscreen()
-      .then((open) => (open ? chrome.offscreen.closeDocument() : undefined))
-      .catch(() => {});
+    closeEngine().catch(() => {});
   }
   if (next) {
     offlineUntil = 0;
@@ -80,8 +56,7 @@ chrome.storage.onChanged.addListener((changes) => {
 async function scoreBatch(items: { id: string; text: string }[]): Promise<ScoreResponse> {
   const s = await getSettings();
   if (!__SHARE__ && s.backend !== "browser") return scoreOnServer(items, s.port);
-  await ensureOffscreen();
-  const res = await toOffscreen<ScoreResponse | { error: string } | undefined>({
+  const res = await callEngine<ScoreResponse | { error: string } | undefined>({
     target: "offscreen",
     type: "score",
     modelUrl: s.modelUrl,
@@ -103,9 +78,12 @@ async function scoreOnServer(items: { id: string; text: string }[], port: number
 
 // ------------------------------------------------------------------------------------------ batching
 
+// The toolbar button: `action` in Manifest V3, `browserAction` in the Firefox build's V2.
+const action = chrome.action ?? chrome.browserAction;
+
 function setOffline(offline: boolean) {
-  chrome.action.setBadgeText({ text: offline ? "off" : "" }).catch(() => {});
-  if (offline) chrome.action.setBadgeBackgroundColor({ color: "#888" }).catch(() => {});
+  action.setBadgeText({ text: offline ? "off" : "" })?.catch(() => {});
+  if (offline) action.setBadgeBackgroundColor({ color: "#888" })?.catch(() => {});
 }
 
 function schedule(delay = BATCH_DELAY_MS) {
