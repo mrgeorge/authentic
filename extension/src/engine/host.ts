@@ -32,6 +32,7 @@ interface Engine {
 }
 
 const WEIGHTS_SHARE = 0.95; // of the load progress: fetching weights; the rest is compiling GPU shaders
+const SYNC_EVERY = 32; // tensors loaded between waits for the GPU (fewerSyncs)
 const VOCAB_CHUNK = 128; // positions per vocab_stats call: 128 x 248,320 float32 logits is 127 MB on the GPU
 
 let status: EngineStatus = { state: "idle", progress: 0, text: "not loaded" };
@@ -73,6 +74,20 @@ function quietPowerPreference() {
   gpu.requestAdapter = quiet;
 }
 
+/**
+ * The GPU device for loading the weights, waiting for the GPU only every SYNC_EVERY tensors. tvmjs waits after each
+ * of the 695 tensors, and each wait takes 100 ms in Firefox (it checks the GPU for finished work every 100 ms, even
+ * when idle), against under 0.1 ms in Chrome: 70 s of Firefox's load. The waits aren't needed for correctness, since
+ * writeBuffer copies its data when it is called; the few that remain keep the GPU's queue of uploads short. The
+ * caller waits once more at the end.
+ */
+function fewerSyncs(dev: any): any {
+  let calls = 0;
+  const loading = Object.create(dev);
+  loading.sync = () => (++calls % SYNC_EVERY === 0 ? dev.sync() : Promise.resolve());
+  return loading;
+}
+
 async function load(url: string): Promise<Engine> {
   status = { state: "loading", progress: 0, text: "starting WebGPU", modelUrl: url };
   const lib = await fetch("engine/model.wasm").catch(() => null);
@@ -101,7 +116,8 @@ async function load(url: string): Promise<Engine> {
   });
   const dev = tvm.webgpu();
   const direct = url.startsWith(chrome.runtime.getURL(""));
-  await tvm.fetchTensorCache(url, dev, direct ? { cacheScope: CACHE_SCOPE, artifactCache: new DirectFetch() } : { cacheScope: CACHE_SCOPE, cacheType: "cache" });
+  await tvm.fetchTensorCache(url, fewerSyncs(dev), direct ? { cacheScope: CACHE_SCOPE, artifactCache: new DirectFetch() } : { cacheScope: CACHE_SCOPE, cacheType: "cache" });
+  await dev.sync();
 
   /** A JSON file of the weights folder, cached like the weights; null if `optional` and the folder has none. */
   const json = async (name: string, optional = false): Promise<unknown> => {
