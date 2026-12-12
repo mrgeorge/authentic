@@ -17,8 +17,11 @@
 // AUTHENTIC_BROWSER=firefox makes the same build for Firefox, into dist-firefox/ by default (README, "Firefox"): a
 // Manifest V2 add-on whose persistent background page runs the in-browser engine itself, since Firefox has no
 // offscreen documents (src/background/engine-inline.ts). Its code calls the promise-based `browser` namespace
-// wherever the source says `chrome`. It is always the share flavor, in-browser only, as the Chrome store build is.
-// It can't go to Mozilla's store as it is: that takes at most 200 MB, so it would have to download the weights.
+// wherever the source says `chrome`. It is always the share flavor, in-browser only, as the Chrome store build is,
+// except that it carries no weights: Mozilla's store takes packages of at most 200 MB, so the first load downloads
+// them from Hugging Face, pinned and checked (src/engine/weights.ts). It needs AUTHENTIC_TVMJS and AUTHENTIC_MLC_WASM
+// only, and ignores AUTHENTIC_MLC_WEIGHTS. --zip packs it as release/authentic-firefox-<version>.zip, the file to
+// upload to addons.mozilla.org; `npm run source` packs the source archive that goes with it.
 import { execFileSync } from "node:child_process";
 import { build, context } from "esbuild";
 import { cpSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -32,9 +35,12 @@ if (process.env.AUTHENTIC_FLAVOR && process.env.AUTHENTIC_FLAVOR !== "share") th
 // Firefox gets only the in-browser engine, like the Chrome store build: no local-server option
 const share = process.env.AUTHENTIC_FLAVOR === "share" || firefox;
 const dist = process.env.AUTHENTIC_DIST || (firefox ? "dist-firefox" : share ? "dist-share" : "dist");
-const { AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, AUTHENTIC_MLC_WEIGHTS: weights } = process.env;
+const { AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm } = process.env;
+// Firefox's package downloads its weights instead (src/engine/weights.ts)
+const weights = firefox ? undefined : process.env.AUTHENTIC_MLC_WEIGHTS;
+if (firefox && process.env.AUTHENTIC_MLC_WEIGHTS) console.log("AUTHENTIC_MLC_WEIGHTS ignored: the Firefox build downloads its weights");
 if (share) {
-  const missing = Object.entries({ AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, AUTHENTIC_MLC_WEIGHTS: weights })
+  const missing = Object.entries({ AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, ...(firefox ? {} : { AUTHENTIC_MLC_WEIGHTS: weights }) })
     .filter(([, v]) => !v)
     .map(([k]) => k);
   if (missing.length) throw new Error(`the ${firefox ? "Firefox" : "share"} build needs the engine built in: set ${missing.join(", ")}`);
@@ -60,6 +66,14 @@ if (share) {
   delete manifest.host_permissions;
   manifest.content_scripts[0].matches = sites.map((s) => `https://*.${s}/*`);
   for (const f of ["store/NOTICE.md", "store/LICENSE-Apache-2.0.txt"]) cpSync(f, `${dist}/${f.split("/").pop()}`);
+  if (firefox) {
+    // the Firefox package has no engine/weights/: its notice says where the weights come from instead
+    const built = "(`engine/weights/`, `engine/model.wasm`)";
+    const notice = readFileSync("store/NOTICE.md", "utf8");
+    if (!notice.includes(built)) throw new Error(`store/NOTICE.md: no "${built}" to adapt for Firefox`);
+    const { repo, commit } = JSON.parse(readFileSync("src/engine/webgpu-weights.json", "utf8"));
+    writeFileSync(`${dist}/NOTICE.md`, notice.replace(built, `(\`engine/model.wasm\`, and the weights it downloads on first use from https://huggingface.co/${repo} at commit ${commit})`));
+  }
   const popup = readFileSync("src/popup/popup.html", "utf8").replace(/ *<!-- dev\b[\s\S]*?<!-- \/dev -->\n/g, "");
   if (popup.includes("<!-- dev")) throw new Error("popup.html: unmatched <!-- dev --> marker");
   writeFileSync(`${dist}/popup.html`, popup);
@@ -77,15 +91,19 @@ writeFileSync(`${dist}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n")
  */
 function forFirefox(js) {
   const asked = "const requiredMaxStorageBuffersPerShaderStage = 10;";
+  const adapted = "const requiredMaxStorageBuffersPerShaderStage = Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage);";
+  // a copy already adapted (from a Firefox package, to rebuild it and compare) stays as it is
+  if (js.includes(adapted) && !js.includes(asked)) return js;
   if (!js.includes(asked)) throw new Error(`AUTHENTIC_TVMJS: no "${asked}" to adapt for Firefox (a newer tvmjs?)`);
-  return js.replace(asked, "const requiredMaxStorageBuffersPerShaderStage = Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage);");
+  return js.replace(asked, adapted);
 }
 
 /** The Chrome manifest as a Firefox Manifest V2 one. V2, because only V2 lets the background page stay loaded, and
  * the engine in it holds the model in GPU memory (a V3 background page is unloaded when idle). */
 function toFirefox(m) {
   m.manifest_version = 2;
-  m.permissions = [...m.permissions.filter((p) => p !== "offscreen"), ...(m.host_permissions ?? [])];
+  // unlimitedStorage: the downloaded weights (1.1 GB in the Cache API) are kept, not evicted when space runs low
+  m.permissions = [...m.permissions.filter((p) => p !== "offscreen"), "unlimitedStorage", ...(m.host_permissions ?? [])];
   delete m.host_permissions;
   // V2 asks for optional sites in optional_permissions
   m.optional_permissions = m.optional_host_permissions;
@@ -95,12 +113,14 @@ function toFirefox(m) {
   m.browser_action = m.action;
   delete m.action;
   delete m.minimum_chrome_version;
-  // WebGPU is on by default in Firefox 141 on Windows and 145 on Apple Silicon Macs
-  // and no data leaves the browser (the model runs in it), so there is nothing to declare
+  // WebGPU is on by default in Firefox 141 on Windows and 145 on Apple Silicon Macs; 142, since Firefox for Android
+  // takes data_collection_permissions from 142 (web-ext lint warns otherwise), though the add-on is desktop only
+  // and no data leaves the browser (the model runs in it; the weights' download sends nothing of the user's), so
+  // there is nothing to declare
   m.browser_specific_settings = {
     gecko: {
       id: "authentic@authentic.mattneligeorge.com",
-      strict_min_version: "141.0",
+      strict_min_version: "142.0",
       data_collection_permissions: { required: ["none"] },
     },
   };
@@ -126,7 +146,9 @@ if (weights) {
   }
   engine.weights = existsSync(`${dist}/engine/weights/tensor-cache.json`);
 }
-console.log(`in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : "no"}`).join(", ")}`);
+console.log(
+  `in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : firefox && k === "weights" ? "downloaded on first use" : "no"}`).join(", ")}`,
+);
 
 /** In the Firefox build, the engine runs in the background page instead of an offscreen document. */
 const engineInline = {
@@ -167,6 +189,11 @@ if (watch) {
     rmSync(zip, { force: true });
     // the 4-bit weight shards barely compress, so they are stored as they are
     execFileSync("zip", ["-r", "-q", "-X", "-n", ".bin", zip, "."], { cwd: dist });
-    console.log(`${zip}: ${(statSync(zip).size / 1e9).toFixed(2)} GB`);
+    const size = statSync(zip).size;
+    if (firefox) {
+      console.log(`${zip}: ${(size / 1e6).toFixed(1)} MB`);
+      // addons.mozilla.org refuses larger uploads
+      if (size > 200e6) throw new Error(`${zip} is over addons.mozilla.org's 200 MB limit`);
+    } else console.log(`${zip}: ${(size / 1e9).toFixed(2)} GB`);
   }
 }

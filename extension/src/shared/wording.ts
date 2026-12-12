@@ -59,8 +59,30 @@ export function badgeLabel(r: ScoreResult): string {
 
 /** A waiting chip while the in-browser model loads (progress 0-1). */
 export const LOADING_LABEL = "Loading model";
-export function loadingTitle(progress: number): string {
+/** The chip while the first load downloads the model (the Firefox build, src/engine/weights.ts). */
+export const DOWNLOADING_LABEL = "Downloading model";
+/** About how much the first load downloads: the weights in src/engine/webgpu-weights.json (a test checks it). */
+export const DOWNLOAD_SIZE = "1.1 GB";
+export function loadingTitle(progress: number, download = false): string {
+  if (download) {
+    return `Downloading the model: ${Math.floor(progress * 100)}%. Only the first load downloads it (about ${DOWNLOAD_SIZE}); after that it loads from ${BROWSER}'s cache.`;
+  }
   return `Loading the model onto your GPU: ${Math.floor(progress * 100)}%. It loads once, then stays loaded while the browser is open.`;
+}
+
+/** The popup's line while the first load downloads the model: how much of it has come. */
+export function downloadText(done: number, total: number): string {
+  const mb = (n: number) => Math.round(n / 1e6).toLocaleString("en");
+  return `Downloading the model from huggingface.co: ${mb(done)} of ${mb(total)} MB. Only the first load downloads it; after that it loads from ${BROWSER}'s cache.`;
+}
+
+const DOWNLOAD_FAILED = "the model's download from huggingface.co failed";
+/** Why the download failed (src/engine/weights.ts). */
+export function downloadFailed(detail: string): string {
+  return `${DOWNLOAD_FAILED}: ${detail}`;
+}
+export function isDownloadFailure(error: string | undefined): boolean {
+  return !!error?.startsWith(DOWNLOAD_FAILED);
 }
 
 export const SHORT_TITLE = "Under 75 words: too little text to tell. Nothing was sent to the scorer.";
@@ -208,6 +230,8 @@ export function unsupported(error: string | undefined): boolean {
  * (ChromeOS and Android report "Linux" too, and are left out). */
 export function engineFailure(error: string | undefined, userAgent: string): string {
   const reason = error ? `${error[0].toUpperCase()}${error.slice(1)}.` : "The model didn't start.";
+  // the engine loads again with the next text to score, keeping the files it has already downloaded
+  if (isDownloadFailure(error)) return `${reason} It tries again with the next post to label.`;
   const needs =
     error === UNSUPPORTED.noF16
       ? "The model needs it."

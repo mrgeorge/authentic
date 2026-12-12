@@ -11,7 +11,9 @@
     "test": "vitest run",
     "fixtures": "node scripts/serve-fixtures.mjs",
     "e2e": "node build.mjs && node e2e/run.mjs",
-    "package": "AUTHENTIC_FLAVOR=share node build.mjs --zip"
+    "package": "AUTHENTIC_FLAVOR=share node build.mjs --zip",
+    "package:firefox": "AUTHENTIC_BROWSER=firefox node build.mjs --zip",
+    "source": "node scripts/source-archive.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.7",

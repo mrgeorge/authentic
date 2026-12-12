@@ -47,7 +47,7 @@ async function showHealth() {
   bar.hidden = engine?.state !== "loading";
   if (engine) bar.value = engine.progress;
   if (res.ok && engine && engine.state !== "ready") {
-    status.textContent = "loading model";
+    status.textContent = __FIREFOX__ && engine.download ? "downloading model" : "loading model";
     status.className = "status";
     detail.textContent = engine.text;
     polling = setTimeout(showHealth, 500);

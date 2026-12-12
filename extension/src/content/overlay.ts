@@ -21,6 +21,7 @@ import { unsupported,
   calibrationLines,
   caveatLine,
   involvementLine,
+  DOWNLOADING_LABEL,
   LOADING_LABEL,
   loadingTitle,
   percentages,
@@ -181,6 +182,7 @@ export class Overlay {
   private layer: HTMLElement;
   private views = new Map<number, View>();
   private loading: number | null = null; // the in-browser model's load progress, while it loads
+  private downloading = false; // Firefox's first load: the model is downloading (src/engine/weights.ts)
   private frame = 0;
   private interval: ReturnType<typeof setInterval>;
   private onScroll = () => this.schedule();
@@ -251,16 +253,19 @@ export class Overlay {
     this.schedule();
   }
 
-  /** The model's load progress (0-1), or null once it has loaded: waiting badges show it as a bar. */
-  setLoading(progress: number | null) {
+  /** The model's load progress (0-1), or null once it has loaded: waiting badges show it as a bar. `download`: the
+   * first load is downloading the model (Firefox), which the chip says instead of "Loading model". */
+  setLoading(progress: number | null, download = false) {
+    const relabel = __FIREFOX__ && download !== this.downloading;
     this.loading = progress;
+    if (__FIREFOX__) this.downloading = download;
     for (const v of this.views.values()) {
       if (v.model.state !== "pending") continue;
       const fill = v.badge.querySelector<HTMLElement>(".load i");
-      if (progress !== null && fill) {
+      if (progress !== null && fill && !relabel) {
         // the same bar, moved along, so it slides rather than redraws
         fill.style.width = `${Math.round(progress * 100)}%`;
-        v.badge.title = loadingTitle(progress);
+        v.badge.title = loadingTitle(progress, this.downloading);
         v.badge.setAttribute("aria-label", v.badge.title);
       } else {
         this.renderBadge(v);
@@ -317,12 +322,12 @@ export class Overlay {
     badge.removeAttribute("aria-expanded");
     if (m.state === "pending" && this.loading !== null) {
       badge.className = "badge pending loading tone-idle";
-      badge.title = loadingTitle(this.loading);
+      badge.title = loadingTitle(this.loading, this.downloading);
       const fill = el("i");
       fill.style.width = `${Math.round(this.loading * 100)}%`;
       const bar = el("span", "load");
       bar.append(fill);
-      badge.append(el("span", "", LOADING_LABEL), bar);
+      badge.append(el("span", "", __FIREFOX__ && this.downloading ? DOWNLOADING_LABEL : LOADING_LABEL), bar);
       badge.setAttribute("aria-label", badge.title);
       return;
     }
