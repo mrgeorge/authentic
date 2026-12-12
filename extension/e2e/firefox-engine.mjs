@@ -143,7 +143,7 @@ try {
     await sleep(500);
   }
 
-// Badges on the fixture pages, scored in the browser.
+  // Badges on the fixture pages, scored in the browser.
   const badges = () =>
     [...document.querySelectorAll("authentic-overlay, authentic-chip")]
       .flatMap((h) => [...(h.shadowRoot ?? h).querySelectorAll(".badge")])
