@@ -1,0 +1,338 @@
+// The in-browser engine: a v1 run itself, compiled by MLC to WebGPU (tools/mlc/README.md), run with tvmjs. It
+// loads the model on first use, then scores what the background asks for. Text never leaves the extension. It runs
+// in Chrome's offscreen document (src/offscreen/main.ts), and in Firefox's background page itself
+// (src/background/engine-inline.ts), since Firefox has no offscreen documents and its background page has a DOM.
+//
+// engine/tvmjs.bundle.js and engine/model.wasm are built into the extension (build.mjs). The weights are the
+// MLC folder (tensor-cache.json, params_shard_*.bin, tokenizer.json, and authentic-model.json for runs after
+// v1-f): built in too (modelUrl ""), or any http(s) folder, which is fetched once into the Cache API.
+//
+// v1-f's build has one `score` call per window. A surprisal-channel build (v1-j) has two passes per window over one
+// set of base weights (tools/mlc/README.md, section 5): trunk, base_top and vocab_stats give the frozen base
+// model's statistics, engine/surprisal.ts turns them into features, and score_top runs the adapted layers and heads.
+
+import { engineInfo, runText, scoreText, type AuthenticModel, type EngineInfo, type ModelOutput, type Runner } from "./score";
+import { surprisalFeatures } from "./surprisal";
+import { QwenTokenizer } from "./tokenizer";
+import type { EngineStatus, RawResponse, RawResult, ScoreResponse, ToOffscreen } from "../shared/types";
+import { UNSUPPORTED, unsupported } from "../shared/wording";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare const tvmjs: any; // engine/tvmjs.bundle.js, loaded by offscreen.html (background.html in Firefox)
+
+const BUILT_IN = "engine/weights/";
+const CACHE_SCOPE = "authentic-model";
+
+interface Engine {
+  run: Runner;
+  tokenizer: QwenTokenizer;
+  info: EngineInfo;
+  /** Frees the model's GPU memory (tvmjs destroys the device); the engine is unusable afterwards. */
+  dispose(): void;
+}
+
+const WEIGHTS_SHARE = 0.95; // of the load progress: fetching weights; the rest is compiling GPU shaders
+const SYNC_EVERY = 32; // tensors loaded between waits for the GPU (fewerSyncs)
+const VOCAB_CHUNK = 128; // positions per vocab_stats call: 128 x 248,320 float32 logits is 127 MB on the GPU
+
+let status: EngineStatus = { state: "idle", progress: 0, text: "not loaded" };
+let loaded: { url: string; engine: Promise<Engine> } | null = null;
+
+const resolveUrl = (modelUrl: string) => {
+  const u = new URL(modelUrl || BUILT_IN, location.href).href;
+  return u.endsWith("/") ? u : u + "/";
+};
+
+/** Files inside the extension need no cache (and the Cache API refuses chrome-extension: and moz-extension: URLs). */
+class DirectFetch {
+  async fetchWithCache(url: string, storetype?: string, signal?: AbortSignal) {
+    const r = await fetch(url, { signal });
+    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+    return storetype === "json" ? r.json() : storetype === "arraybuffer" ? r.arrayBuffer() : r;
+  }
+  async addToCache() {}
+  async hasAllKeys() {
+    return true;
+  }
+  async deleteInCache() {}
+}
+
+/**
+ * tvmjs asks for the GPU with powerPreference "high-performance". Chrome on Windows ignores that option and warns
+ * each time it is passed (crbug.com/369219127), and the warning shows on chrome://extensions as an error of
+ * ours. So on Windows, leave the option out. Nothing else in this document asks for an adapter.
+ */
+function quietPowerPreference() {
+  const gpu = (navigator as any).gpu;
+  if (!gpu || gpu.requestAdapter.quiet || !/Windows/.test(navigator.userAgent)) return;
+  const request = gpu.requestAdapter.bind(gpu);
+  const quiet = (options: Record<string, unknown> = {}) => {
+    const { powerPreference: _ignored, ...rest } = options;
+    return request(rest);
+  };
+  quiet.quiet = true;
+  gpu.requestAdapter = quiet;
+}
+
+/**
+ * The GPU device for loading the weights, waiting for the GPU only every SYNC_EVERY tensors. tvmjs waits after each
+ * of the 695 tensors, and each wait takes 100 ms in Firefox (it checks the GPU for finished work every 100 ms, even
+ * when idle), against under 0.1 ms in Chrome: 70 s of Firefox's load. The waits aren't needed for correctness, since
+ * writeBuffer copies its data when it is called; the few that remain keep the GPU's queue of uploads short. The
+ * caller waits once more at the end.
+ */
+function fewerSyncs(dev: any): any {
+  let calls = 0;
+  const loading = Object.create(dev);
+  loading.sync = () => (++calls % SYNC_EVERY === 0 ? dev.sync() : Promise.resolve());
+  return loading;
+}
+
+async function load(url: string): Promise<Engine> {
+  status = { state: "loading", progress: 0, text: "starting WebGPU", modelUrl: url };
+  const lib = await fetch("engine/model.wasm").catch(() => null);
+  if (!lib?.ok || typeof tvmjs === "undefined") {
+    throw new Error("this build has no in-browser engine (build with AUTHENTIC_TVMJS and AUTHENTIC_MLC_WASM)");
+  }
+  const wasm = new Uint8Array(await lib.arrayBuffer());
+  const tvm = await tvmjs.instantiate(wasm, tvmjs.createPolyfillWASI(), (m: string) => console.debug("[tvm]", m));
+  quietPowerPreference();
+  const gpu = await tvmjs.detectGPUDevice().catch((e: Error) => {
+    const m = String(e?.message ?? e);
+    throw new Error(/compatible GPU/.test(m) ? UNSUPPORTED.noGPU : m);
+  });
+  if (!gpu) throw new Error(UNSUPPORTED.noWebGPU);
+  if (!gpu.device.features.has("shader-f16")) {
+    throw new Error(UNSUPPORTED.noF16);
+  }
+  const ai = gpu.adapterInfo ?? {};
+  status.adapter = [ai.vendor, ai.architecture].filter(Boolean).join(" ") || "unknown adapter";
+  tvm.initWebGPU(gpu.device);
+  // tvmjs reports the weights from 0 to 1, then the GPU shaders from 0 to 1 again: make it one rising progress,
+  // the weights taking nearly all of it
+  tvm.registerInitProgressCallback((r: { progress: number; text: string }) => {
+    const progress = /GPU shader modules/.test(r.text) ? WEIGHTS_SHARE + (1 - WEIGHTS_SHARE) * r.progress : WEIGHTS_SHARE * r.progress;
+    status = { ...status, progress: Math.max(status.progress, progress), text: r.text.replace(/ It can take a while.*$/, "") };
+  });
+  const dev = tvm.webgpu();
+  const direct = url.startsWith(chrome.runtime.getURL(""));
+  await tvm.fetchTensorCache(url, fewerSyncs(dev), direct ? { cacheScope: CACHE_SCOPE, artifactCache: new DirectFetch() } : { cacheScope: CACHE_SCOPE, cacheType: "cache" });
+  await dev.sync();
+
+  /** A JSON file of the weights folder, cached like the weights; null if `optional` and the folder has none. */
+  const json = async (name: string, optional = false): Promise<unknown> => {
+    const key = url + name;
+    if (direct) {
+      const r = await fetch(key).catch(() => null);
+      if (r?.ok) return r.json();
+      if (optional) return null;
+      throw new Error(`${key}: not in this build`);
+    }
+    const cache = await caches.open(CACHE_SCOPE);
+    let r = await cache.match(key);
+    if (!r) {
+      const f = await fetch(key);
+      if (!f.ok) {
+        if (optional && f.status === 404) return null;
+        throw new Error(`${key}: HTTP ${f.status}`);
+      }
+      await cache.put(key, f.clone());
+      r = f;
+    }
+    return r.json();
+  };
+  const tokenizer = new QwenTokenizer((await json("tokenizer.json")) as ConstructorParameters<typeof QwenTokenizer>[0]);
+  const info = engineInfo((await json("authentic-model.json", true)) as AuthenticModel | null);
+
+  status = { ...status, text: "compiling GPU pipelines" };
+  tvm.beginScope();
+  const vm = tvm.detachFromCurrentScope(tvm.createVirtualMachine(dev));
+  await tvm.asyncLoadWebGPUPipelines(vm.getInternalModule());
+  const md = JSON.parse(vm.getFunction("_metadata")().toString());
+  const params = tvm.detachFromCurrentScope(tvm.getParamsFromCacheByName(md.params.map((p: { name: string }) => p.name)));
+  const S = (...v: number[]) => tvm.makeShapeTuple(v);
+  const seq0 = new tvmjs.Scalar(0, "int64");
+  const g = (n: string) => tvm.detachFromCurrentScope(tvm.getGlobalFunc(n));
+  const add = g("vm.builtin.kv_state_add_sequence");
+  const remove = g("vm.builtin.kv_state_remove_sequence");
+  const begin = g("vm.builtin.kv_state_begin_forward");
+  const end = g("vm.builtin.kv_state_end_forward");
+  const fn = (name: string) => {
+    try {
+      return tvm.detachFromCurrentScope(vm.getFunction(name));
+    } catch {
+      throw new Error(`model.wasm has no "${name}": it was compiled for a different run than the weights (${info.model})`);
+    }
+  };
+  const embed = fn("embed");
+  const [score, trunk, baseTop, vocabStats, scoreTop] = info.surprisal
+    ? [null, fn("trunk"), fn("base_top"), fn("vocab_stats"), fn("score_top")]
+    : [fn("score"), null, null, null, null];
+  const kv = tvm.detachFromCurrentScope(vm.getFunction("create_tir_paged_kv_cache")(S(1), S(4096), S(512), S(16), S(0)));
+  const rnn = tvm.detachFromCurrentScope(vm.getFunction("create_rnn_state")(S(1), S(1)));
+  tvm.endScope();
+
+  // One window at a time: the KV cache and RNN state hold one sequence.
+  const open = (n: number) => {
+    for (const st of [kv, rnn]) {
+      add(st, seq0);
+      begin(st, S(0), S(n));
+    }
+  };
+  const close = () => {
+    end(rnn);
+    end(kv);
+    remove(kv, seq0);
+    remove(rnn, seq0);
+  };
+  /** The heads' outputs, read back: [1, 2] doc logits and [1, n, 3] token logits. */
+  const readOut = async (r: { get(i: number): unknown }, n: number): Promise<ModelOutput> => {
+    const doc = tvm.empty([1, 2], "float32", tvm.cpu()).copyFrom(r.get(0));
+    const tok = tvm.empty([1, n, 3], "float32", tvm.cpu()).copyFrom(r.get(1));
+    await dev.sync();
+    return { doc: Float32Array.from(doc.toArray()), tok: Float32Array.from(tok.toArray()) };
+  };
+  const embedded = (ids: Int32Array) => {
+    const e = embed(tvm.empty([ids.length], "int32", dev).copyFrom(ids), params);
+    return e.view([1, ids.length, e.shape[1]]);
+  };
+
+  const runPlain = async (ids: Int32Array) => {
+    const n = ids.length;
+    tvm.beginScope();
+    try {
+      const e3 = embedded(ids);
+      open(n);
+      const r = score(e3, kv, rnn, params);
+      close();
+      return await readOut(r, n);
+    } finally {
+      tvm.endScope();
+    }
+  };
+
+  const runSurprisal = async (ids: Int32Array) => {
+    const n = ids.length;
+    tvm.beginScope();
+    try {
+      // pass 1, LoRA off: the layers below the adapters once (h0 serves both passes), then the base model's top
+      const e3 = embedded(ids);
+      open(n);
+      const h0 = trunk(e3, kv, rnn, params).get(0);
+      const hb = baseTop(h0, kv, rnn, params).get(0);
+      close();
+      // its statistics over the vocabulary, a chunk of positions at a time (position t predicts ids[t + 1])
+      const parts: [number, unknown][] = [];
+      for (let a = 0; a < n - 1; a += VOCAB_CHUNK) {
+        const c = Math.min(VOCAB_CHUNK, n - 1 - a);
+        const pos = tvm.empty([c], "int32", dev).copyFrom(Int32Array.from({ length: c }, (_, i) => a + i));
+        const next = tvm.empty([c], "int32", dev).copyFrom(ids.slice(a + 1, a + 1 + c));
+        parts.push([a, tvm.empty([c, 3], "float32", tvm.cpu()).copyFrom(vocabStats(hb, pos, next, params))]);
+      }
+      await dev.sync();
+      const stats = new Float32Array(Math.max(n - 1, 0) * 3);
+      for (const [a, t] of parts) stats.set((t as { toArray(): Float32Array }).toArray(), a * 3);
+      const f = surprisalFeatures(stats, n, info.featureScale);
+      // pass 2, LoRA on: the adapted layers again from h0, then the heads with the features
+      const tf = tvm.empty([1, n, 6], "float32", dev).copyFrom(f.tok);
+      const ds = tvm.empty([1, 6], "float32", dev).copyFrom(f.doc);
+      open(n);
+      const r = scoreTop(h0, tf, ds, kv, rnn, params);
+      close();
+      return await readOut(r, n);
+    } finally {
+      tvm.endScope();
+    }
+  };
+  const runOnce = info.surprisal ? runSurprisal : runPlain;
+  let queue: Promise<unknown> = Promise.resolve();
+  const run: Runner = (ids) => {
+    const next = queue.then(() => runOnce(ids));
+    queue = next.catch(() => {});
+    return next;
+  };
+  await run(new Int32Array([0, 1, 2, 3])); // warm-up
+  status = { ...status, state: "ready", progress: 1, text: "ready", model: info.model, version: info.version };
+  return { run, tokenizer, info, dispose: () => tvm.dispose() };
+}
+
+/** The engine for these weights, loading them if needed. After a failed load, `retry` loads again (a scoring
+ * request); without it (the popup's status polls) the failure stands, so it can be shown rather than restarted.
+ * A failure that won't change until Chrome restarts (no WebGPU, no usable GPU, no 16-bit floats) is never retried:
+ * on such a computer every visible post would otherwise recompile the engine every few seconds. */
+function engine(modelUrl: string, retry = true): Promise<Engine> {
+  const url = resolveUrl(modelUrl);
+  if (loaded?.url !== url || (retry && status.state === "error" && !unsupported(status.error))) {
+    loaded = { url, engine: load(url) };
+    loaded.engine.catch((e) => {
+      status = { ...status, state: "error", error: String(e?.message ?? e), text: "failed to load" };
+    });
+  }
+  return loaded.engine;
+}
+
+/** Lets the model go, freeing GPU memory: what closing the offscreen document does in Chrome. The next request
+ * loads it again. */
+export async function unloadEngine(): Promise<void> {
+  const was = loaded;
+  loaded = null;
+  status = { state: "idle", progress: 0, text: "not loaded" };
+  if (was) (await was.engine.catch(() => null))?.dispose();
+}
+
+/** Answers one request from the background: EngineStatus for "status", ScoreResponse | RawResponse otherwise.
+ * Scoring failures come back as {error}, not as a rejection, so they cross a message channel intact. */
+export async function handleEngine(msg: ToOffscreen): Promise<unknown> {
+  if (msg.type === "status") {
+    if (msg.load) engine(msg.modelUrl, false).catch(() => {});
+    return status;
+  }
+  try {
+    return msg.type === "score" ? await score(msg) : await raw(msg);
+  } catch (e) {
+    return { error: String((e as Error)?.message ?? e) };
+  }
+}
+
+async function score(msg: Extract<ToOffscreen, { type: "score" }>): Promise<ScoreResponse> {
+  const { run, tokenizer, info } = await engine(msg.modelUrl);
+  const results = [];
+  for (const it of msg.items) results.push(await scoreText(it.id, it.text, tokenizer, run, info));
+  return { results, model: info.model, version: info.version, backend: "browser" };
+}
+
+async function raw(msg: Extract<ToOffscreen, { type: "raw" }>): Promise<RawResponse> {
+  const { run, tokenizer, info } = await engine(msg.modelUrl);
+  const results: RawResult[] = [];
+  for (const it of msg.items) {
+    const t = performance.now();
+    const r = await runText(it.text, tokenizer, run, msg.words);
+    const out: RawResult = { id: it.id, windows: r.windows, n_tok: r.offsets.length, sha256: await sha256(r.text), ms: performance.now() - t };
+    if (msg.tokens) {
+      const cp = codePoints(r.text);
+      out.probs = Array.from(r.tokProbs);
+      out.start = r.offsets.map(([a]) => cp[a]);
+      out.end = r.offsets.map(([, b]) => cp[b]);
+    }
+    results.push(out);
+  }
+  return { results, model: info.model, version: info.version, threshold: info.threshold, adapter: status.adapter };
+}
+
+/** For each UTF-16 index of `text` (and its length), the code-point index: Python's string offsets. */
+function codePoints(text: string): Int32Array {
+  const out = new Int32Array(text.length + 1);
+  let k = 0;
+  for (let i = 0; i < text.length; i++) {
+    out[i] = k;
+    const c = text.charCodeAt(i);
+    if (!(c >= 0xd800 && c <= 0xdbff && i + 1 < text.length)) k++;
+  }
+  out[text.length] = k;
+  return out;
+}
+
+async function sha256(text: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
+}
