@@ -171,6 +171,10 @@ uv run ruff check src tests
 cd extension && npm test && npm run e2e
 ```
 
+CI (`.github/workflows/ci.yml`) runs all of these on Linux, on every pull request and push to `main`, in the `ci`
+dependency group instead of `dev`: `uv sync --no-default-groups --group ci`. It adds mlx's CPU backend, which mlx
+needs to import on Linux, and takes torch's CPU-only build, without PyPI's CUDA libraries.
+
 ## Licence
 
 - **Code**, including the extension: [Apache License 2.0](LICENSE).

@@ -38,6 +38,8 @@ const py = spawn("uv", ["run", "python", "-m", "authentic.server", "--port", Str
   cwd: repo,
   stdio: ["ignore", "inherit", "inherit"],
 });
+// Also on a crash (say, no browser): a server left running holds the terminal and the port.
+process.on("exit", () => py.kill());
 for (let i = 0; ; i++) {
   try {
     if ((await fetch(`http://127.0.0.1:${SERVER}/health`)).ok) break;
