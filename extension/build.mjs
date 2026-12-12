@@ -13,6 +13,12 @@
 // and no 127.0.0.1 permission; the content script on the adapted sites only (src/shared/sites.json), other sites
 // granted one at a time from the popup; the store name, icons and notices. --zip also packs it as
 // release/authentic-<version>.zip, the file to upload to the Chrome Web Store or send to testers.
+//
+// AUTHENTIC_BROWSER=firefox makes the dev build for Firefox, into dist-firefox/ by default (README, "Firefox"): a
+// Manifest V2 add-on whose persistent background page runs the in-browser engine itself, since Firefox has no
+// offscreen documents (src/background/engine-inline.ts). Its code calls the promise-based `browser` namespace
+// wherever the source says `chrome`. There is no shareable Firefox build yet: Mozilla's store takes at most 200 MB,
+// so it would have to download the weights rather than carry them.
 import { execFileSync } from "node:child_process";
 import { build, context } from "esbuild";
 import { cpSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -21,7 +27,11 @@ import { join, resolve } from "node:path";
 const watch = process.argv.includes("--watch");
 const share = process.env.AUTHENTIC_FLAVOR === "share";
 if (process.env.AUTHENTIC_FLAVOR && !share) throw new Error(`unknown AUTHENTIC_FLAVOR ${process.env.AUTHENTIC_FLAVOR}`);
-const dist = process.env.AUTHENTIC_DIST || (share ? "dist-share" : "dist");
+const browser = process.env.AUTHENTIC_BROWSER || "chrome";
+if (!["chrome", "firefox"].includes(browser)) throw new Error(`unknown AUTHENTIC_BROWSER ${browser}`);
+const firefox = browser === "firefox";
+if (firefox && share) throw new Error("there is no shareable Firefox build yet (its store caps an add-on at 200 MB)");
+const dist = process.env.AUTHENTIC_DIST || (share ? "dist-share" : firefox ? "dist-firefox" : "dist");
 const { AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, AUTHENTIC_MLC_WEIGHTS: weights } = process.env;
 if (share) {
   const missing = Object.entries({ AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, AUTHENTIC_MLC_WEIGHTS: weights })
@@ -31,9 +41,11 @@ if (share) {
 }
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(`${dist}/engine`, { recursive: true });
-for (const f of ["src/popup/popup.html", "src/popup/popup.css", "src/options/options.html", "src/options/options.css", "src/shared/controls.css", "src/offscreen/offscreen.html"]) {
+for (const f of ["src/popup/popup.html", "src/popup/popup.css", "src/options/options.html", "src/options/options.css", "src/shared/controls.css"]) {
   cpSync(f, `${dist}/${f.split("/").pop()}`);
 }
+if (firefox) cpSync("src/background/background.html", `${dist}/background.html`);
+else cpSync("src/offscreen/offscreen.html", `${dist}/offscreen.html`);
 cpSync("icons", `${dist}/icons`, { recursive: true });
 const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
 if (share) {
@@ -52,12 +64,50 @@ if (share) {
   if (popup.includes("<!-- dev")) throw new Error("popup.html: unmatched <!-- dev --> marker");
   writeFileSync(`${dist}/popup.html`, popup);
 }
+if (firefox) toFirefox(manifest);
 writeFileSync(`${dist}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
+
+/**
+ * tvmjs asks every GPU for 10 storage buffers per shader stage, and gives up if the adapter offers fewer. Firefox on
+ * Macs offers 9. Of the model's kernels, only four KV-cache attention kernels bind 10 (prefill over cached pages,
+ * tree attention). tvmjs creates those only when first called, and the engine never calls them: each window is a
+ * fresh sequence with no cached prefix, so prefill takes the 9-buffer ragged kernel. So in Firefox, ask for what
+ * the adapter has, up to 10. Were a 10-buffer kernel ever called, it would fail with a WebGPU error, not mis-score.
+ * Checked against Chrome on the fixtures by e2e/firefox-engine.mjs (README, "Firefox").
+ */
+function forFirefox(js) {
+  const asked = "const requiredMaxStorageBuffersPerShaderStage = 10;";
+  if (!js.includes(asked)) throw new Error(`AUTHENTIC_TVMJS: no "${asked}" to adapt for Firefox (a newer tvmjs?)`);
+  return js.replace(asked, "const requiredMaxStorageBuffersPerShaderStage = Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage);");
+}
+
+/** The Chrome manifest as a Firefox Manifest V2 one. V2, because only V2 lets the background page stay loaded, and
+ * the engine in it holds the model in GPU memory (a V3 background page is unloaded when idle). */
+function toFirefox(m) {
+  m.manifest_version = 2;
+  m.permissions = [...m.permissions.filter((p) => p !== "offscreen"), ...(m.host_permissions ?? [])];
+  delete m.host_permissions;
+  m.content_security_policy = m.content_security_policy.extension_pages;
+  m.background = { page: "background.html", persistent: true };
+  m.browser_action = m.action;
+  delete m.action;
+  delete m.minimum_chrome_version;
+  // WebGPU is on by default in Firefox 141 on Windows and 145 on Apple Silicon Macs
+  // and no data leaves the browser: the local server is on this computer, so there is nothing to declare
+  m.browser_specific_settings = {
+    gecko: {
+      id: "authentic-dev@authentic.mattneligeorge.com",
+      strict_min_version: "141.0",
+      data_collection_permissions: { required: ["none"] },
+    },
+  };
+}
 
 // Real files, never links: a build must keep working when the inputs it was made from go away (scratch folders get
 // cleaned). realpathSync follows a link to its file; weights are hard-linked where possible, which keeps their data.
 const engine = { tvmjs: false, wasm: false, weights: false };
-if (tvmjs) cpSync(realpathSync(tvmjs), `${dist}/engine/tvmjs.bundle.js`), (engine.tvmjs = true);
+if (tvmjs && firefox) writeFileSync(`${dist}/engine/tvmjs.bundle.js`, forFirefox(readFileSync(realpathSync(tvmjs), "utf8"))), (engine.tvmjs = true);
+else if (tvmjs) cpSync(realpathSync(tvmjs), `${dist}/engine/tvmjs.bundle.js`), (engine.tvmjs = true);
 else writeFileSync(`${dist}/engine/tvmjs.bundle.js`, 'console.error("built without AUTHENTIC_TVMJS");\n');
 if (wasm) cpSync(realpathSync(wasm), `${dist}/engine/model.wasm`), (engine.wasm = true);
 if (weights) {
@@ -75,21 +125,30 @@ if (weights) {
 }
 console.log(`in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : "no"}`).join(", ")}`);
 
+/** In the Firefox build, the engine runs in the background page instead of an offscreen document. */
+const engineInline = {
+  name: "engine-inline",
+  setup(b) {
+    b.onResolve({ filter: /^\.\/engine-offscreen$/ }, (a) => ({ path: resolve(a.resolveDir, "engine-inline.ts") }));
+  },
+};
+
 const options = {
   entryPoints: {
     content: "src/content/main.ts",
     background: "src/background/main.ts",
     popup: "src/popup/popup.ts",
     options: "src/options/options.ts",
-    offscreen: "src/offscreen/main.ts",
+    ...(firefox ? {} : { offscreen: "src/offscreen/main.ts" }),
   },
   bundle: true,
   outdir: dist,
   format: "iife",
-  target: "chrome120",
+  target: firefox ? "firefox141" : "chrome120",
   sourcemap: "inline",
   logLevel: "info",
-  define: { __SHARE__: String(share) },
+  define: { __SHARE__: String(share), ...(firefox ? { chrome: "browser" } : {}) },
+  plugins: firefox ? [engineInline] : [],
   // the share build folds the dev-only branches away (no server code ships), keeping names readable for review
   ...(share ? { minifySyntax: true, sourcemap: false } : {}),
 };
