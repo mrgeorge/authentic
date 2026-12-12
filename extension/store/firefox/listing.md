@@ -7,15 +7,21 @@ store build's (`build.mjs`); the rest follows the repository's README and `store
 
 ## Upload
 
+- **Distribution:** listed (a public page on AMO, after review).
 - **File:** `release/authentic-firefox-<version>.zip` (`npm run package:firefox`, README, "Firefox").
 - **Source code:** yes, `release/authentic-firefox-<version>-source.zip` (`npm run source`), with
   `REVIEWER-NOTES.md` pasted into "Notes to reviewer".
 - **Compatible with:** Firefox only. Leave **Firefox for Android** unchecked: it has no WebGPU, so the model can't
   run there.
+- **Experimental:** leave unchecked. **Requires payment:** no.
 
 ## Name
 
 Authentic: Detect AI Text
+
+## URL
+
+`authentic` (https://addons.mozilla.org/firefox/addon/authentic/); if it is taken, `authentic-detect-ai-text`.
 
 ## Summary
 
@@ -76,6 +82,7 @@ ai detection, ai text, chatgpt, linkedin, writing
 ## Support
 
 - **Homepage:** https://authentic.mattneligeorge.com
+- **Support email:** authentic@mattneligeorge.com
 - **Support site:** https://github.com/mrgeorge/authentic/issues
 
 ## License
@@ -84,13 +91,25 @@ Apache License 2.0 (the add-on's code). The description gives the model's licenc
 
 ## Privacy policy
 
-Paste this into AMO's privacy policy field, and add the "First run" paragraph to
-https://authentic.mattneligeorge.com/privacy/ as well.
+Paste this into AMO's privacy policy field. It describes the Firefox add-on only. The Chrome extension carries the
+model in its package and downloads nothing, so its policy doesn't change.
+
+For https://authentic.mattneligeorge.com/privacy/, add this paragraph, which names Firefox so it doesn't read as
+applying to Chrome:
+
+> **Firefox: the first run.** Firefox's add-on store doesn't take an add-on this size, so the Firefox version
+> doesn't carry the model. The first time it runs, it downloads the model (about 1.1 GB) from huggingface.co, a
+> fixed version of https://huggingface.co/mattneligeorge/authentic-v1-webgpu, and keeps it in Firefox's cache. Like
+> any download, this shows Hugging Face your IP address; its own privacy policy covers what it logs. The request
+> carries no cookies, no text and nothing else about you. Later runs load the model from the cache and download
+> nothing. The Chrome extension carries the model inside it and downloads nothing.
+
+The AMO policy:
 
 > Authentic runs its model on your computer. The text it labels is scored inside your browser and is never sent
 > anywhere: not to us, not to anyone else. There is no account, no analytics and no telemetry.
 >
-> **First run.** Firefox doesn't let an add-on carry a model this size, so the first time Authentic runs it downloads
+> **First run.** Firefox's add-on store doesn't take an add-on this size, so the first time Authentic runs it downloads
 > the model (about 1.1 GB) from huggingface.co, a fixed version of
 > https://huggingface.co/mattneligeorge/authentic-v1-webgpu, and keeps it in Firefox's cache. Like any download,
 > this shows Hugging Face your IP address; its own privacy policy covers what it logs. The request carries no cookies,
