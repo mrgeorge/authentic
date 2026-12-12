@@ -195,6 +195,8 @@ https://authentic.mattneligeorge.com/privacy/.
 `--gpu` also loads the model and scores two synthetic posts. `node e2e/store-screenshots.mjs` remakes the captures
 in `store/captures/` with the real model on the GPU, and `node e2e/store-slides.mjs` (no GPU) frames them with
 headlines into the store's screenshots in `store/screenshots/` (the store takes five; `6-doc.png` is a spare).
+With `AUTHENTIC_BROWSER=firefox` it makes the same slides for Mozilla's store in `store/firefox/screenshots/`,
+naming Firefox where they name the browser.
 `node e2e/store-activity.mjs` (any build, no GPU) captures the activity view over a made-up week, which the slide
 and the video mark as example data. `node e2e/store-video.mjs` (GPU and ffmpeg) records the extension labelling
 `fixtures/store-video-feed.html` (parody posts full of AI tells) and the doc page live, and makes the store's promo
