@@ -164,7 +164,7 @@ model" with a bar that fills, and the popup has a bar too (`watchLoad` in `src/b
 - **Agreement with the native build** (v1-f). On 60 validation texts it matches the same model run natively on Metal
   (`tools/mlc/score_texts.py`): identical verdicts, mean |ΔP(AI)| 0.001 (max 0.034), and 99.9% of span
   characters agreeing.
-- **Freeing the GPU.** Switching back to **Local server** closes the offscreen document (in Firefox, disposes the engine), which frees the GPU
+- **Freeing the GPU.** Switching back to **Local server** closes the offscreen document, which frees the GPU
   memory. While the browser backend is selected, the model stays loaded.
 
 ## Sharing it
@@ -197,7 +197,8 @@ screenshots in `store/screenshots/`, with the real model on the GPU.
 
 ## Firefox
 
-There is a development build for Firefox, for now without a shareable one:
+The Firefox build is the same as the Chrome store build ("Sharing it"): the in-browser engine only, with the
+weights built in, no **Local server** option, and the store name and notices.
 
 ```bash
 cd extension && AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> AUTHENTIC_MLC_WEIGHTS=<weights dir> npm run build
@@ -205,7 +206,8 @@ cd extension && AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTH
 
 That builds `dist-firefox/`. Load it in Firefox at `about:debugging#/runtime/this-firefox` with **Load Temporary
 Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits), or run
-`npx web-ext run -s dist-firefox`. Then choose the scorer in the popup, as in Chrome.
+`npx web-ext run -s dist-firefox`. It runs on the adapted sites; others are switched on from the popup, which asks
+Firefox for access to each.
 
 - **WebGPU.** Firefox turns it on by default from version 141 on Windows and 145 on Apple Silicon Macs (147 on
   every Mac). On Linux and Android it is still off unless you turn it on, so there the in-browser scorer reports
@@ -216,23 +218,24 @@ Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits
 - **Where the model runs.** Firefox has no offscreen documents, but its background page has a DOM and WebGPU. So
   the engine (`src/engine/host.ts`) runs in the background page (`src/background/engine-inline.ts`), not in an
   offscreen document (`engine-offscreen.ts`). The build is **Manifest V2** for this: only a V2 background page
-  can stay loaded, and with it the model in GPU memory. Switching back to **Local server** disposes the engine,
-  which frees the GPU memory.
+  can stay loaded, and with it the model in GPU memory, until Firefox quits.
 - **The same code.** The build turns every `chrome.` in the source into Firefox's promise-based `browser.`,
   and `action` falls back to V2's `browserAction`. The manifest is rewritten from `manifest.json` (`toFirefox` in
-  `build.mjs`).
-- **The local server** accepts `moz-extension://` origins too. Firefox gives each install its own UUID, shown in
-  `about:debugging` as the "Internal UUID": `--extension-id <that uuid>` pins the server to it.
+  `build.mjs`), with other sites under V2's `optional_permissions`. Wording that names the browser says Firefox
+  (`BROWSER` in `src/shared/wording.ts`). Firefox shows a permission prompt only if it is asked within the click's
+  own handler, before any `await`, so the popup and options page ask first.
 - **Testing it.** `node e2e/firefox-engine.mjs` is `e2e/browser-engine.mjs` for Firefox: it loads `dist-firefox/`
-  into an installed Firefox over Marionette (Playwright's Firefox can't load add-ons), waits for badges on the
+  into an installed Firefox over Marionette (Playwright's Firefox can't load add-ons), allows it on 127.0.0.1 as
+  the popup would, waits for badges on the
   fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU. In
   Firefox 162 on an M4 Pro, the 13 texts get the same verdicts as in Chrome, P(AI) within 0.0001 and the same
   spans. Loading takes about 4 s from the built-in copy (2.5 s in Chrome), and scoring is about 2× slower.
 - **GPU waits cost 100 ms.** Firefox checks for finished GPU work every 100 ms, so each wait for the GPU takes that
   long, even when it is idle (Chrome: under 0.1 ms). tvmjs waits after every one of the model's 695 tensors as it
   loads them, which took 70 s, so the engine waits only every 32 (`fewerSyncs` in `src/engine/host.ts`).
-- **No shareable build yet.** Mozilla's store takes add-ons of at most 200 MB, so a Firefox package can't carry
-  the 1 GB of weights. It would have to download them once into the browser's cache instead.
+- **Not in Mozilla's store yet.** Its store takes add-ons of at most 200 MB, so a Firefox package can't carry
+  the 1 GB of weights. It would have to download them once into the browser's cache instead, from the pinned
+  Hugging Face repository `mattneligeorge/authentic-v1-webgpu`.
   `npx web-ext lint -s <dir>` checks a build without its weights (it refuses files that size). It warns about one
   `innerHTML`, the static globe icon in `src/shared/controls.ts`.
 

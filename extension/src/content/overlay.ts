@@ -402,7 +402,7 @@ export class Overlay {
     head.append(el("span", "label", "Where it reads as AI"), info([SPANS_TIP], "About the highlights"));
     mix.append(head);
     if (!m.highlightsSupported) {
-      mix.append(el("p", "", "Highlights need a browser with the CSS Custom Highlight API (Chrome 105+)."));
+      mix.append(el("p", "", "Highlights need a browser with the CSS Custom Highlight API (Chrome 105+, Firefox 140+)."));
     } else if (r.spans.length) {
       const shares = spanMix(m.text, r.spans);
       const pct = percentages(shares);

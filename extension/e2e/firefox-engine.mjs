@@ -1,5 +1,5 @@
-// The in-browser backend end to end in Firefox, as e2e/browser-engine.mjs is in Chromium: dist-firefox/ (build.mjs,
-// AUTHENTIC_BROWSER=firefox, with the engine), the fixture pages, badges with the "browser" backend, then the texts
+// The in-browser engine end to end in Firefox, as e2e/browser-engine.mjs is in Chromium: dist-firefox/ (build.mjs,
+// AUTHENTIC_BROWSER=firefox, with the engine), the fixture pages, badges from the in-browser engine, then the texts
 // the pages hold scored once more directly through the engine, written to browser.json for comparison with
 // Chromium's or native MLC's scores.
 //   node e2e/firefox-engine.mjs [out dir] [more texts.json]
@@ -125,11 +125,22 @@ try {
   await cmd("WebDriver:NewSession", { capabilities: {} });
   await cmd("WebDriver:SetTimeouts", { script: 600_000, pageLoad: 60_000 });
   await cmd("Addon:Install", { path: ext, temporary: true });
+  // The build runs on the adapted sites only, others when allowed from the popup; allow the fixtures' 127.0.0.1 the
+  // same way, from the browser's side (no prompt), which registers the content script there (src/background/sites.ts)
+  await cmd("Marionette:SetContext", { value: "chrome" });
+  const granted = await cmd("WebDriver:ExecuteAsyncScript", {
+    script: `const [id, origins, done] = arguments;
+      const { ExtensionPermissions } = ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs");
+      ExtensionPermissions.add(id, { permissions: [], origins }, WebExtensionPolicy.getByID(id).extension).then(() => done("ok"), (e) => done(String(e)));`,
+    args: [addonId, ["http://127.0.0.1/*", "https://127.0.0.1/*"]],
+  });
+  await cmd("Marionette:SetContext", { value: "content" });
+  assert.equal(granted.value, "ok", `allowing 127.0.0.1: ${granted.value}`);
   // An extension page to talk to the background from (its own page, not the background page itself).
   const ctl = await open(`moz-extension://${UUID}/options.html`);
   const info = await run(ctl, () => ({ ua: navigator.userAgent, gpu: !!navigator.gpu }));
   console.log(`  ${info.ua}; navigator.gpu ${info.gpu ? "present" : "missing"}`);
-  await run(ctl, () => browser.storage.local.set({ settings: { port: 8787, backend: "browser", modelUrl: "", sites: { "127.0.0.1": true } } }));
+  await run(ctl, () => browser.storage.local.set({ settings: { sites: { "127.0.0.1": true } } }));
 
   // Load the model first, reporting progress.
   const tl = Date.now();

@@ -17,7 +17,7 @@ import {
   type BackendChoice,
 } from "../shared/settings";
 import type { EngineStatus, Health } from "../shared/types";
-import { engineFailure } from "../shared/wording";
+import { BROWSER, engineFailure } from "../shared/wording";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -76,6 +76,8 @@ function showBackend(b: BackendChoice) {
 
 /** The switch at the top: the current tab's site. Re-read whenever the settings change (the list below has the
  * same switch for a default site). */
+let shownKey = ""; // the site the switch is for, as last shown: the click needs it without waiting (setupThisSite)
+
 async function renderThisSite(tab: { host: string; tabId?: number } | null) {
   const box = $<HTMLInputElement>("site");
   if (!tab) {
@@ -86,7 +88,7 @@ async function renderThisSite(tab: { host: string; tabId?: number } | null) {
   const settings = await getSettings();
   const { host } = tab;
   const def = defaultOn(host);
-  const key = switchKey(settings, host);
+  const key = (shownKey = switchKey(settings, host));
   const viaAll = !def && settings.allSites; // on through "All others"
   const asks = __SHARE__ && !def;
   const granted = !asks || (await chrome.permissions.contains({ origins: viaAll ? ALL_ORIGINS : originsFor(key) }));
@@ -100,7 +102,7 @@ async function renderThisSite(tab: { host: string; tabId?: number } | null) {
       : box.checked
         ? `On for ${key} and its subdomains.`
         : asks
-          ? "Switching it on asks Chrome to let this extension read this site."
+          ? `Switching it on asks ${BROWSER} to let this extension read this site.`
           : "";
 }
 
@@ -108,11 +110,12 @@ function setupThisSite(tab: { host: string; tabId?: number } | null) {
   const box = $<HTMLInputElement>("site");
   if (!tab) return;
   const { host, tabId } = tab;
-  box.addEventListener("change", async () => {
+  box.addEventListener("change", () => {
     const def = defaultOn(host);
-    const key = switchKey(await getSettings(), host);
+    const key = shownKey;
     if (!__SHARE__ || def) return void setSite(key, def, box.checked);
-    // started inside the click: Chrome only shows the permission prompt during a user gesture
+    // started inside the click, before any await: browsers show the permission prompt only during a user gesture,
+    // and Firefox only while the click's own handler runs
     const origins = originsFor(key);
     const access = box.checked
       ? chrome.permissions.request({ origins })

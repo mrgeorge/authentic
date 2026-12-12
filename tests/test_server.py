@@ -46,7 +46,6 @@ def long_text(k: int = 0) -> str:
 
 
 EXT = "chrome-extension://" + "a" * 32
-FIREFOX = "moz-extension://0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0"
 
 
 @pytest.fixture
@@ -223,13 +222,11 @@ def test_origins(client):
         },
     )
     assert pre.status_code == 200 and pre.headers["access-control-allow-origin"] == EXT
-    assert client.get("/health", headers={"Origin": FIREFOX}).status_code == 200
     for bad in (
         "https://www.linkedin.com",
         "http://127.0.0.1:8000",
         "null",
         "chrome-extension://short",
-        "moz-extension://not-a-uuid",
     ):
         assert (
             client.post(
@@ -774,10 +771,3 @@ def test_smoothing_folds_short_runs_into_longer_neighbours():
         words, np.array([[0.9, 0, 0.1], [0.2, 0, 0.8], [0.9, 0, 0.1]]), min_run=1
     )
     assert [s.cls for s in spans] == ["human", "ai_generated", "human"]
-
-
-def test_pinned_firefox_uuid():
-    uuid = FIREFOX.removeprefix("moz-extension://")
-    c = TestClient(create_app(B.Scorer(B.StubBackend(latency_ms=0)), extension_id=uuid))
-    assert c.get("/health", headers={"Origin": FIREFOX}).status_code == 200
-    assert c.get("/health", headers={"Origin": EXT}).status_code == 403
