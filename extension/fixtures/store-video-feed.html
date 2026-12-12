@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store video: feed</title>
+<!-- Synthetic page shaped like a professional-network feed. All names and text are invented. For the store video (e2e/store-video.mjs): the posts with an AI label are parodies stuffed with the best-known AI tells. Every post is at least 75 words, so each one gets a verdict. -->
+<style>
+  body { margin: 0; background: #f4f2ee; font: 14px/1.45 system-ui, sans-serif; color: #1d1d1d; }
+  .top { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ddd; padding: 10px 24px; font-weight: 600; }
+  .layout { display: grid; grid-template-columns: minmax(0, 560px); gap: 24px; justify-content: center; padding: 24px; }
+  .side { background: #fff; border-radius: 8px; height: 240px; padding: 12px; color: #666; }
+  .feed-shared-update-v2 { background: #fff; border-radius: 8px; margin-bottom: 12px; border: 1px solid #e0dfdc; }
+  .update-components-actor { display: flex; gap: 8px; padding: 12px 16px 0; align-items: center; }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; background: #c9d6df; flex: none; }
+  .update-components-actor__name { font-weight: 600; }
+  .update-components-actor__description { color: #666; font-size: 12px; }
+  .menu { margin-left: auto; color: #666; }
+  .update-components-text { padding: 8px 16px; }
+  .see-more { background: none; border: none; color: #666; cursor: pointer; padding: 0; font: inherit; }
+  .social-counts { padding: 4px 16px 8px; color: #666; font-size: 12px; border-bottom: 1px solid #eee; }
+  .actions { display: flex; justify-content: space-around; padding: 4px 8px; color: #666; }
+  .comments-comment-list { padding: 8px 16px 12px; }
+  .comments-comment-item { background: #f2f2f2; border-radius: 8px; padding: 6px 10px; margin-top: 6px; font-size: 13px; }
+  .reshare { margin: 0 16px 12px; border: 1px solid #e0dfdc; border-radius: 8px; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 560px); } .side { display: none; } }
+</style>
+</head>
+<body>
+<div class="top">Home</div>
+<div class="layout">
+  <main id="feed" class="scaffold-finite-scroll__content">
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:950001">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Brooke H.</div><div class="update-components-actor__description">Chief Vision Officer · 2h</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">I almost didn't post this.<br><br>But here's the thing — my two-year-old refused to put his shoes on this morning.<br><br>And it taught me more about leadership than my MBA ever did.<br><br>It's not about the shoes. It's about the journey. 👟<br><br>As I delve into the rich tapestry of parenting and B2B SaaS, three lessons stand out:<br><br>🚀 Resistance isn't failure — it's feedback.<br>🤝 Every tantrum is a testament to unmet stakeholder needs.<br>💡 Sometimes the most pivotal growth happens barefoot.<br><br>He's two. He's a better CEO than most.<br><br>Let that sink in.<br><br>Agree? ♻️ Repost if someone in your network needs to hear this.</span></div>
+      <div class="social-counts">4,812 reactions · 977 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:950002">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Priya N.</div><div class="update-components-actor__description">Support engineer · 4h</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">We moved standup from 9:00 to 9:30 last month and I want to report back, because three people asked. Nothing magical happened. The two people who were always late are now late to 9:30 instead. What did change is that the folks dropping kids at school stopped joining from the car, so we can actually hear them, and the meeting got shorter because nobody is still waking up. Also Dave brings pastries now. I can't prove that's related but I'm not going to ask.</span></div>
+      <div class="social-counts">86 reactions · 14 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:950003">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Jordan V.</div><div class="update-components-actor__description">Thought Leader · 6h</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">Unpopular opinion: coffee isn't a beverage — it's a leadership framework. ☕<br><br>Let me explain.<br><br>In today's fast-paced world, we rush. We optimize. We forget to pause.<br><br>But coffee forces you to wait. To be present. To let things brew.<br><br>And honestly? That's okay.<br><br>The best leaders don't just drink coffee. They embody it. Bold. Warm. Strong enough to wake up an entire organization.<br><br>So the next time you're waiting for the kettle, sit with that.<br><br>What does your morning brew say about your leadership style? 👇</span></div>
+      <div class="social-counts">2,306 reactions · 412 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+    <div class="feed-shared-update-v2" data-urn="urn:li:activity:950005">
+      <div class="update-components-actor"><div class="avatar"></div><div><div class="update-components-actor__name">Taylor K.</div><div class="update-components-actor__description">Senior VP of Synergy · 1d</div></div><span class="menu">···</span></div>
+      <div class="update-components-text"><span dir="ltr">I'm humbled and thrilled to announce that I've accepted a new role as Senior Vice President of Delving! 🎉<br><br>This milestone is a testament to the incredible journey that brought me here — a journey that wasn't just about hard work, but about passion, resilience, and an unwavering commitment to excellence.<br><br>To my amazing team: you're not just colleagues — you're family.<br><br>I can't wait to dive deep, unlock new possibilities, and navigate the ever-evolving landscape of what's next.<br><br>The best is yet to come. 🚀<br><br>#Grateful #NewBeginnings #Leadership #Delve</span></div>
+      <div class="social-counts">9,140 reactions · 1,388 comments</div>
+      <div class="actions"><span>Like</span><span>Comment</span><span>Repost</span><span>Send</span></div>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

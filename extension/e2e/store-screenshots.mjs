@@ -1,11 +1,12 @@
-// Chrome Web Store screenshots (1280x800): the built extension (dist/, with the in-browser engine) labelling the
+// Captures for the Chrome Web Store screenshots (1280x800): the built extension (dist/, with the in-browser engine) labelling the
 // synthetic pages fixtures/store-feed.html and fixtures/store-doc.html with the real model, on this machine's GPU.
 // Every label in the pictures is the model's own verdict; nothing is staged.
 //
 //   node e2e/store-screenshots.mjs        (build first with AUTHENTIC_TVMJS, AUTHENTIC_MLC_WASM, AUTHENTIC_MLC_WEIGHTS)
 //
-// Writes store/screenshots/1-feed.png, 2-details.png, 3-doc.png, and 4-popup.png: the shareable build's popup
+// Writes store/captures/feed.png, details.png, doc.png, and popup.png: the shareable build's popup
 // (dist-share/, `npm run package` first) once its model is loaded, over the feed shot, as it shows on LinkedIn.
+// e2e/store-slides.mjs then frames crops of these into the store's screenshots: check its crop boxes after a re-run.
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ import { serveFixtures } from "../scripts/serve-fixtures.mjs";
 
 const ext = fileURLToPath(new URL("../dist/", import.meta.url));
 const shareExt = fileURLToPath(new URL("../dist-share/", import.meta.url));
-const out = fileURLToPath(new URL("../store/screenshots/", import.meta.url));
+const out = fileURLToPath(new URL("../store/captures/", import.meta.url));
 if (!existsSync(join(ext, "engine/model.wasm"))) throw new Error("dist/ has no in-browser engine: build with the AUTHENTIC_* variables");
 if (!existsSync(join(shareExt, "engine/model.wasm"))) throw new Error("no dist-share/: run npm run package first");
 mkdirSync(out, { recursive: true });
@@ -58,7 +59,7 @@ try {
   await sw.evaluate(() => chrome.storage.local.set({ settings: { backend: "browser", modelUrl: "", sites: { "127.0.0.1": true } } }));
 
   const feed = await open("store-feed.html", 2);
-  const feed0 = await feed.screenshot({ path: join(out, "1-feed.png") });
+  const feed0 = await feed.screenshot({ path: join(out, "feed.png") });
 
   // the first post that reads as AI, with its details open and its passages highlighted
   const ai = badges(feed, ".ai").first();
@@ -68,7 +69,7 @@ try {
   await ai.click();
   await feed.locator("authentic-overlay .card:visible").waitFor();
   await sleep(300);
-  await feed.screenshot({ path: join(out, "2-details.png") });
+  await feed.screenshot({ path: join(out, "details.png") });
 
   const doc = await open("store-doc.html", 2);
   const flagged = badges(doc, ":is(.ai, .mixed)").first();
@@ -79,7 +80,7 @@ try {
     await doc.locator("authentic-overlay .card:visible").waitFor();
     await sleep(300);
   }
-  await doc.screenshot({ path: join(out, "3-doc.png") });
+  await doc.screenshot({ path: join(out, "doc.png") });
   await context.close();
   await popupShot(feed0);
   console.log(`  written to ${out}`);
@@ -134,7 +135,7 @@ async function popupShot(background) {
         `<img src="data:image/png;base64,${shot.toString("base64")}" style="position:absolute;top:10px;right:18px;` +
         `border-radius:10px;box-shadow:0 14px 44px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.08)"></body>`,
     );
-    await page.screenshot({ path: join(out, "4-popup.png") });
+    await page.screenshot({ path: join(out, "popup.png") });
   } finally {
     await share.close();
     rmSync(dir, { recursive: true, force: true });

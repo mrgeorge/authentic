@@ -11,7 +11,7 @@ runs on your GPU with WebGPU, so nothing you read leaves your computer.
 - **Project site:** [authentic.mattneligeorge.com](https://authentic.mattneligeorge.com)
 - **Model weights and card:** [mattneligeorge/authentic-v1](https://huggingface.co/mattneligeorge/authentic-v1)
 
-![A post labelled "Reads as AI", with its AI-written passages highlighted and an open card showing a strong signal and the share of the text that reads as AI-generated](extension/store/screenshots/2-details.png)
+![A post labelled "Reads as AI", with its AI-written passages highlighted and an open card showing a strong signal and the share of the text that reads as AI-generated](extension/store/captures/details.png)
 
 ## What makes it interesting
 
