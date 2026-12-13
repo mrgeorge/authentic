@@ -2,80 +2,49 @@
 
 > Written with Claude Code.
 
-Paste this into "Notes to reviewer" when uploading `release/authentic-firefox-<version>.zip`, with
-`release/authentic-firefox-<version>-source.zip` as the source code.
+Paste everything below the line into "Notes to reviewer" when uploading `release/authentic-firefox-<version>.zip`,
+with `release/authentic-firefox-<version>-source.zip` as the source code. The field takes 3,000 characters and cuts
+off the rest, so keep it under that (`npm test` checks).
 
 ---
 
-Authentic labels text on web pages that reads as AI-written. The model runs in Firefox on the user's GPU
-(WebGPU); the text it reads is never sent anywhere.
+Authentic labels text on web pages that reads as AI-written. The model runs on the user's GPU (WebGPU); page text is
+never sent anywhere.
 
-**Source and build.** The source archive is the public repository https://github.com/mrgeorge/authentic at the
-commit this package was built from, made with `git archive` (`npm run source`). The add-on's own code is
-TypeScript in `extension/src/`, bundled by esbuild 0.28 (`extension/build.mjs`) into `background.js`,
-`content.js`, `popup.js` and `options.js`. The bundles are not minified: esbuild only drops the branches for other
-builds, so names and most comments stay readable. To build it (we use Node 22 and npm 10; it also needs `zip`):
+SOURCE AND BUILD
+The source archive is https://github.com/mrgeorge/authentic at the build commit (git archive). The add-on's code is
+TypeScript in extension/src/, bundled but not minified by esbuild 0.28 (extension/build.mjs). With Node 22, npm 10
+and zip:
 
-```bash
-cd extension
-npm ci
-AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model.wasm> npm run build -- --zip
-```
+    cd extension && npm ci
+    AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model.wasm> npm run build -- --zip
 
-That writes `dist-firefox/` and `release/authentic-firefox-<version>.zip`. To check the bundles without building
-the two engine files below, pass the package's own copies: unzip the package into `pkg/`, then
+To check the bundles without building the engine files: unzip the package into pkg/, run the same build without
+--zip using pkg/engine/tvmjs.bundle.js and pkg/engine/model.wasm, then diff -r pkg dist-firefox. They are identical.
 
-```bash
-AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=pkg/engine/tvmjs.bundle.js AUTHENTIC_MLC_WASM=pkg/engine/model.wasm npm run build
-```
+ENGINE FILES (Apache 2.0, built as tools/mlc/README.md section 4 describes)
+- engine/tvmjs.bundle.js: Apache TVM's web runtime, mlc-ai/relax v0.20.0 (b628d91), emscripten 4.0.23. build.mjs
+changes one line so it asks for min(10, the GPU's limit) storage buffers per shader stage rather than exactly 10
+(Firefox on Macs offers 9).
+- engine/model.wasm: compiled by MLC LLM v0.20.0 (mlc_llm compile --device webgpu): TVM's runtime plus the model's
+WGSL shaders, no weights. Loaded with WebAssembly.instantiate, hence 'wasm-unsafe-eval'. No eval, no remote code.
 
-```bash
-diff -r pkg dist-firefox
-```
+WEIGHTS ARE DATA, NOT CODE
+The weights (1.1 GB) exceed the 200 MB limit, so the first run downloads them into the Cache API
+(src/engine/weights.ts) from huggingface.co/mattneligeorge/authentic-v1-webgpu, pinned to one commit in
+src/engine/webgpu-weights.json. They are tensors, a tokenizer and settings, read as numbers and JSON, never run. Each
+file must match its listed SHA-256 and size before it is kept or used. The requests send no cookies or referrer and
+are the add-on's only network requests. Hugging Face sees the IP address and nothing else, as the privacy policy says.
 
-The two folders come out the same.
+DATA
+Page text is scored in the background page and results stay in memory. Settings and optional verdict counts are in
+storage.local. data_collection_permissions is none.
 
-**The engine files: `engine/tvmjs.bundle.js` and `engine/model.wasm`.** These are the third-party runtime that
-runs the model, built from source as `tools/mlc/README.md` (section 4) describes:
-- `engine/tvmjs.bundle.js` is Apache TVM's web runtime (Apache 2.0), from `mlc-ai/relax` tag v0.20.0 (commit
-  b628d91), built with emscripten 4.0.23: `cd tvm/web && make && npm install && npm run bundle`, giving
-  `web/dist/tvmjs.bundle.js`. `build.mjs` changes one line of it (`forFirefox`), so that it asks the GPU for
-  as many storage buffers per shader stage as it offers, up to 10, rather than exactly 10 (Firefox on Macs offers 9):
-  `const requiredMaxStorageBuffersPerShaderStage = 10;` becomes
-  `const requiredMaxStorageBuffersPerShaderStage = Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage);`.
-- `engine/model.wasm` is the model's library, compiled by MLC LLM v0.20.0 (Apache 2.0) with
-  `python -m mlc_llm compile <mlc-chat-config.json> --device webgpu`: TVM's runtime compiled to WebAssembly, plus
-  the model's GPU kernels as WGSL shaders. It holds no weights. The extension loads it with
-  `WebAssembly.instantiate`, which is what the manifest's `'wasm-unsafe-eval'` is for; there is no `eval` and no
-  remote code.
+PERMISSIONS
+storage: settings and counts. unlimitedStorage: so Firefox doesn't evict the cached weights. activeTab, scripting:
+to run on a site the user switches on from the popup. Other sites are optional permissions, asked for one at a time.
 
-**The model's weights are downloaded data, not code.** Mozilla's store takes packages of at most 200 MB, and the
-weights are 1.1 GB, so the first run downloads them once into the Cache API (`extension/src/engine/weights.ts`):
-- From `https://huggingface.co/mattneligeorge/authentic-v1-webgpu/resolve/<commit>/<file>`, pinned to one commit
-  in `extension/src/engine/webgpu-weights.json`, which is in the package's bundle.
-- The files are 4-bit tensors (`params_shard_*.bin`), their shapes and types (`tensor-cache.json`), the tokenizer's
-  vocabulary (`tokenizer.json`) and the model's settings (`authentic-model.json`). They are read as numbers and
-  JSON, never run.
-- Each file must have the SHA-256 and size listed in `webgpu-weights.json` before it is kept or used. A file that
-  doesn't match, or a download that is cut off, is not kept, and the load fails with an error.
-- The requests carry no cookies and no referrer (`credentials: "omit"`, `referrerPolicy: "no-referrer"`).
-- They are the add-on's only network requests. Hugging Face sees the user's IP address, as with any download, and
-  nothing else: no text, no identifier. The listing's privacy policy says so.
+MV2: a persistent background page keeps the model (about 1 GB of GPU memory) loaded; an MV3 one is unloaded when idle.
 
-**No user data leaves the browser.** The text on pages is scored inside the background page and the results stay
-in memory. Settings and optional counts of verdicts are kept in `storage.local`. So
-`data_collection_permissions` is `["none"]`.
-
-**Permissions.**
-- `storage`: settings and counts.
-- `unlimitedStorage`: the 1.1 GB of downloaded weights in the Cache API, so that Firefox doesn't evict them and
-  download them again.
-- `activeTab` and `scripting`: to run the content script on a site the user switches on from the popup.
-- The content script runs on the sites listed in the manifest. Other sites are optional permissions, asked for one
-  at a time when the user switches them on.
-
-**Manifest V2.** The model takes about 1 GB of GPU memory and seconds to load. A persistent background page keeps
-it loaded; a V3 background page is unloaded when idle.
-
-**Lint.** `web-ext lint` warns twice about `innerHTML` (in `popup.js` and `options.js`). Both are the same
-assignment of a constant SVG icon (`GLOBE` in `extension/src/shared/controls.ts`), never page or user text.
+LINT: both innerHTML warnings are one assignment of a constant SVG icon (GLOBE in src/shared/controls.ts), never page
+or user text.

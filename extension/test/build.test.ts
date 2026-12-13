@@ -76,3 +76,11 @@ describe("the Chrome store build", () => {
     for (const f of ["background.js", "offscreen.js", "content.js"]) expect(readFileSync(join(dir, f), "utf8")).not.toContain("huggingface.co");
   });
 });
+
+// AMO's "Notes to reviewer" field keeps 3,000 characters and drops the rest. A browser may send each line break as
+// two characters, so count them that way.
+it("the reviewer notes fit in AMO's field", () => {
+  const notes = readFileSync(join(root, "store/firefox/REVIEWER-NOTES.md"), "utf8");
+  const pasted = notes.slice(notes.indexOf("\n---\n") + 5).trim();
+  expect(pasted.replace(/\n/g, "\r\n").length).toBeLessThanOrEqual(3000);
+});

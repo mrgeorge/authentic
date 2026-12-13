@@ -10,7 +10,7 @@ store build's (`build.mjs`); the rest follows the repository's README and `store
 - **Distribution:** listed (a public page on AMO, after review).
 - **File:** `release/authentic-firefox-<version>.zip` (`npm run package:firefox`, README, "Firefox").
 - **Source code:** yes, `release/authentic-firefox-<version>-source.zip` (`npm run source`), with
-  `REVIEWER-NOTES.md` pasted into "Notes to reviewer".
+  `REVIEWER-NOTES.md` below its line pasted into "Notes to reviewer" (3,000 characters at most).
 - **Compatible with:** Firefox only. Leave **Firefox for Android** unchecked: it has no WebGPU, so the model can't
   run there.
 - **Experimental:** leave unchecked. **Requires payment:** no.
