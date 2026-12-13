@@ -1,0 +1,127 @@
+{
+ "repo": "mattneligeorge/authentic-v1-webgpu",
+ "commit": "5bc4683c0b388f94605dedf866b66a3940ecb3ea",
+ "note": "The 4-bit WebGPU weights (v1-j, q4f16_1) on Hugging Face, pinned to one commit: each file's SHA-256 and size, as the Hub reports them.",
+ "files": {
+  "authentic-model.json": {
+   "sha256": "4e362412fc307b49a125eec52197a276e184daf3809fac6b009d95269444d6ea",
+   "size": 1257
+  },
+  "params_shard_0.bin": {
+   "sha256": "d945dc5f502c713baca578d8fb380b6c7acb5e4ecaa01946b139b716d50c921f",
+   "size": 254279680
+  },
+  "params_shard_1.bin": {
+   "sha256": "6925c97f53889a541d3e97fad8b957e812246635715c8dd006fdd0d19a7d1925",
+   "size": 31880288
+  },
+  "params_shard_2.bin": {
+   "sha256": "2704615e62d8a0e038a7c98def1e8d302d205efae8ed1532892ac3775a546634",
+   "size": 33124384
+  },
+  "params_shard_3.bin": {
+   "sha256": "b719813148a4932027265e0a44738f85a502b40ee12f31a5d4aa0576f9f2e9f4",
+   "size": 33124384
+  },
+  "params_shard_4.bin": {
+   "sha256": "0b15c86f0815a2b31ca2fb130a45188ffc1fbd70498d393b766da6c779ad6780",
+   "size": 33038336
+  },
+  "params_shard_5.bin": {
+   "sha256": "162e31712d656ae97d32ebcc8ade79952f8bf82defc1bef7c6436ae03f9c9736",
+   "size": 29586464
+  },
+  "params_shard_6.bin": {
+   "sha256": "07544fb0bfa08d72f0af6049014a6c18c3a0485529216448d60f64688b1a003f",
+   "size": 33124384
+  },
+  "params_shard_7.bin": {
+   "sha256": "a8422217e8c6d3865a1d43149e7115b87589c9aa450606b3b87c0d64ecfe302f",
+   "size": 33124384
+  },
+  "params_shard_8.bin": {
+   "sha256": "3d76cd5790cf286b59c7cb82e26c9c251cf67f51950c2f457b605f8509c8b256",
+   "size": 33038336
+  },
+  "params_shard_9.bin": {
+   "sha256": "0905068a9a3ef21e50037015f1a539f240bfa1b4414156c959f913e59fa49dba",
+   "size": 29586464
+  },
+  "params_shard_10.bin": {
+   "sha256": "be3c037841f2bd028c4da1820669179b60bab26127eba4fbfd30da537b42f347",
+   "size": 33124384
+  },
+  "params_shard_11.bin": {
+   "sha256": "a880d62fe872afcff7ee0698fcc48280bbfecc60a65c8b8e68a90657d08cad99",
+   "size": 33124384
+  },
+  "params_shard_12.bin": {
+   "sha256": "8e8712b67e33a6a01927cfd86159e7667a21ab847f06449fcb8aff9e839675e9",
+   "size": 33038336
+  },
+  "params_shard_13.bin": {
+   "sha256": "cf8ab7ddb1612602738832b5b46fa34b85037a2c5e816cdf97c6bc6b185f7382",
+   "size": 29586464
+  },
+  "params_shard_14.bin": {
+   "sha256": "241ff1c08ec1bc5d14e3c66b4129c7d6888ec100995cc83cd1ce8953bee59444",
+   "size": 33124384
+  },
+  "params_shard_15.bin": {
+   "sha256": "28a8662a18aad2eccf950de19711b95a78300887cbb857c15d867331243cf3c2",
+   "size": 33124384
+  },
+  "params_shard_16.bin": {
+   "sha256": "bf49e6ca73fdfa019490e081afcfcb7de3e75eb90b001a5b69df4e794f748980",
+   "size": 33124384
+  },
+  "params_shard_17.bin": {
+   "sha256": "2b97f1249b2a6e018a1440cabfa7222317b3ae9c414caa2975c6ef14a8bf75ed",
+   "size": 33038336
+  },
+  "params_shard_18.bin": {
+   "sha256": "ad7a41bcd7dc53340903fc6b0a3a0052a684a117b53fd6c86d3d3fe84089271f",
+   "size": 29500416
+  },
+  "params_shard_19.bin": {
+   "sha256": "79ee90317b86ff4f3e0760c2122575eb626e7a13decfaa77b8a7ccd90fd40a53",
+   "size": 29586464
+  },
+  "params_shard_20.bin": {
+   "sha256": "39d02dd4f13a71a3ec3972e7bc38724663ff45bba66b52ea0c9ff62db3af3f68",
+   "size": 33124384
+  },
+  "params_shard_21.bin": {
+   "sha256": "d531edbb31bc6efc9e8a3f034444dc82ecffd47631c3d9ed27b6cb1aca1d4e74",
+   "size": 33124384
+  },
+  "params_shard_22.bin": {
+   "sha256": "58caa89e8d90a5c23caa9efdbda8e808d518edc3792dcf5f5c179b1a7e0f4595",
+   "size": 33038336
+  },
+  "params_shard_23.bin": {
+   "sha256": "93a465aa9765226eaf605031cbddf7bf0b9e8c9dcc9c47c12eae1b2d198467fe",
+   "size": 29586464
+  },
+  "params_shard_24.bin": {
+   "sha256": "35819463197cbd5c73d06902407f23c53f15253ca83112de879df723fe3abb6d",
+   "size": 33124384
+  },
+  "params_shard_25.bin": {
+   "sha256": "426c067c29415066163acb0a75c240c0b9c16886967d88b61acfd0d44016515c",
+   "size": 33050758
+  },
+  "params_shard_26.bin": {
+   "sha256": "115759123645a5a955951a84fd65e61e97dd6cb71da2fb9bcd023413ba447e70",
+   "size": 23510342
+  },
+  "tensor-cache.json": {
+   "sha256": "6cf2f1aa89e8b7c39c77518eefa083bb3d1c42d60f276ff2156ca3be6d93403f",
+   "size": 270750
+  },
+  "tokenizer.json": {
+   "sha256": "fe000e3ed39ed12b8d2481d527d44f93c65d37e87645d2dcc80d1bf9d50d2927",
+   "size": 12807196
+  }
+ }
+}

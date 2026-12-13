@@ -1,6 +1,7 @@
-// Chrome Web Store screenshots (1280x800, 24-bit PNG): each slide is a headline and a crop of a real capture.
+// The store screenshots (1280x800, 24-bit PNG): each slide is a headline and a crop of a real capture. The Chrome Web
+// Store and addons.mozilla.org get the same slides, so none of them names a browser.
 //   store/captures/*.png    the extension labelling synthetic pages with the real model (e2e/store-screenshots.mjs)
-//   store/screenshots/*.png the slides uploaded to the store
+//   store/screenshots/*.png the slides uploaded to the stores
 //   node e2e/store-slides.mjs   (no GPU or build needed)
 // Everything inside a crop is the extension's own UI and the model's own verdict, shown at 1:1 so it stays sharp.
 // The crop boxes are pixel positions in the captures: after remaking them, look at each slide again.
@@ -130,7 +131,7 @@ const SLIDES = {
     <div class="left" style="top:180px;width:560px">
       <div class="eyebrow">Private by design</div>
       <h1>Nothing leaves<br>${hl("your computer")}</h1>
-      <p class="sub">The model runs on your GPU, inside Chrome. No server ever sees what you read.</p>
+      <p class="sub">The model runs on your GPU, inside your browser. No server ever sees what you read.</p>
       ${checks(["No account, no sign‑up", "No servers, no tracking", "Free and open source"])}
     </div>
     ${crop(cap.popup, [942, 10, 320, 478], 800, 140)}

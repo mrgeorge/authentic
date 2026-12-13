@@ -4,6 +4,8 @@
 // Chromium's or native MLC's scores.
 //   node e2e/firefox-engine.mjs [out dir] [more texts.json]
 //   FIREFOX=<firefox binary> (default: /Applications/Firefox.app), HEADLESS=1 to hide the window
+//   PROFILE=<dir> keeps the Firefox profile there between runs, and with it the downloaded weights; without it each
+//   run starts from a fresh profile and downloads them (1.1 GB) again
 // Needs a GPU, and Firefox with WebGPU (141+ on Windows, 145+ on Apple Silicon Macs).
 //
 // Playwright's Firefox can't load add-ons, and WebDriver (BiDi or Marionette) refuses to open moz-extension: pages.
@@ -34,11 +36,17 @@ const fixtures = await serveFixtures(FIXTURES);
 const base = `http://127.0.0.1:${FIXTURES}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// A fresh profile: no first-run pages, Marionette on its own port, and the add-on's UUID fixed.
-const profile = mkdtempSync(join(tmpdir(), "authentic-firefox-"));
+// A fresh profile (or PROFILE's): no first-run pages, Marionette on its own port, and the add-on's UUID fixed. A
+// temporary add-on is uninstalled when Firefox quits, which would delete its storage; keeping it (and the UUID, its
+// origin) lets a kept profile load the weights from the cache on the next run, as an installed add-on does.
+const keep = process.env.PROFILE;
+if (keep) mkdirSync(keep, { recursive: true });
+const profile = keep ?? mkdtempSync(join(tmpdir(), "authentic-firefox-"));
 const prefs = {
   "marionette.port": MARIONETTE,
   "extensions.webextensions.uuids": JSON.stringify({ [addonId]: UUID }),
+  "extensions.webextensions.keepStorageOnUninstall": true,
+  "extensions.webextensions.keepUuidOnUninstall": true,
   "browser.shell.checkDefaultBrowser": false,
   "browser.startup.homepage_override.mstone": "ignore",
   "browser.aboutwelcome.enabled": false,
@@ -142,17 +150,23 @@ try {
   console.log(`  ${info.ua}; navigator.gpu ${info.gpu ? "present" : "missing"}`);
   await run(ctl, () => browser.storage.local.set({ settings: { sites: { "127.0.0.1": true } } }));
 
-  // Load the model first, reporting progress.
+  // Load the model first, reporting progress: the first run on a profile downloads the weights, later ones don't.
   const tl = Date.now();
-  for (let last = "";;) {
+  let downloaded = false;
+  for (let last = "", shown = 0; ; ) {
     const st = await run(ctl, () => browser.runtime.sendMessage({ target: "offscreen", type: "status", modelUrl: "", load: true }));
+    downloaded ||= !!st.download;
     const line = `${st.state} ${st.text}${st.adapter ? ` (${st.adapter})` : ""}`;
-    if (line !== last) console.log(`  [${((Date.now() - tl) / 1000).toFixed(1)}s] ${line}`), (last = line);
+    // while downloading, a line every 10 s rather than every change
+    if (line !== last && (!st.download || Date.now() - shown > 10_000)) {
+      console.log(`  [${((Date.now() - tl) / 1000).toFixed(1)}s] ${line}`), (last = line), (shown = Date.now());
+    }
     if (st.state === "error") throw new Error(st.error);
     if (st.state === "ready") break;
-    if (Date.now() - tl > 300_000) throw new Error("model did not load in 5 minutes");
+    if (Date.now() - tl > 1_800_000) throw new Error("model did not load in 30 minutes");
     await sleep(500);
   }
+  console.log(`  model ready in ${((Date.now() - tl) / 1000).toFixed(1)}s, ${downloaded ? "downloaded first" : "from the cache"}`);
 
   // Badges on the fixture pages, scored in the browser.
   const badges = () =>
@@ -229,7 +243,7 @@ try {
   firefox.kill();
   fixtures.close();
   await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  if (!keep) rmSync(profile, { recursive: true, force: true });
 }
 console.log(failed ? `${failed} failed` : "ok");
 process.exit(failed ? 1 : 0);

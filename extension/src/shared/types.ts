@@ -71,7 +71,7 @@ export type ToContent =
   | { type: "result"; hash: string; result: ScoreResult }
   | { type: "error"; hash: string; error: string }
   // the in-browser model is loading (progress 0-1), or no longer is (null): waiting chips show it
-  | { type: "loading"; progress: number | null };
+  | { type: "loading"; progress: number | null; download?: boolean };
 
 /** 0: in the viewport, 1: near it (scored after everything in view). */
 export type Priority = 0 | 1;
@@ -89,6 +89,7 @@ export interface EngineStatus {
   model?: string; // once ready: the engine's model and version (EngineInfo)
   version?: string;
   modelUrl?: string;
+  download?: boolean; // the first load is downloading the weights (the Firefox build, src/engine/weights.ts)
 }
 
 /** Background -> offscreen document (the in-browser engine). Replies: ScoreResponse | {error}, EngineStatus. */

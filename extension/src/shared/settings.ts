@@ -20,7 +20,7 @@ export type BackendChoice = "server" | "browser";
 export interface Settings {
   port: number;
   backend: BackendChoice;
-  modelUrl: string; // the browser engine's weights: "" for the copy built into the extension, else an http(s) folder
+  modelUrl: string; // the browser engine's weights: "" for the built-in copy (Firefox: the pinned download), else an http(s) folder
   sites: Record<string, boolean>; // hostname (or a default site, for all its subdomains) -> on/off, overriding the default
   allSites: boolean; // every site without an adapter: read the article, or else the prose passages on screen
   alwaysSpans: boolean; // highlight spans as soon as a text is scored, without clicking its badge
@@ -107,7 +107,8 @@ export function countWords(text: string): number {
 export async function getSettings(): Promise<Settings> {
   const { settings } = await chrome.storage.local.get("settings");
   const s: Settings = { ...DEFAULTS, ...(settings ?? {}) };
-  // the shareable build has one scorer: the engine in this browser, with its built-in weights
+  // the shareable build has one scorer: the engine in this browser, with its built-in weights (in Firefox, the ones it
+  // downloads from the pinned Hugging Face commit: src/engine/weights.ts)
   return __SHARE__ ? { ...s, backend: "browser", modelUrl: "" } : s;
 }
 

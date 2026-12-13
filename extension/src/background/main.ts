@@ -6,6 +6,7 @@
 import { addEvents, bucketOf, type ActivityEvent } from "../shared/activity";
 import { getSettings, type Settings } from "../shared/settings";
 import type { EngineStatus, Health, Request, ScoreResponse, ToBackground, ToContent } from "../shared/types";
+import { loadingTitle } from "../shared/wording";
 // ./engine-inline in the Firefox build (build.mjs)
 import { callEngine, closeEngine, engineOpen } from "./engine-offscreen";
 import { Scheduler } from "./scheduler";
@@ -94,15 +95,25 @@ function setOffline(off: boolean) {
 // ------------------------------------------------------------------------------------------ load progress
 
 // While the in-browser model loads, the toolbar button shows how far it has got, and the pages' waiting chips show a
-// bar (src/content/overlay.ts). Loading starts with the first text to score, or when the popup opens.
+// bar (src/content/overlay.ts). Loading starts with the first text to score, or when the popup opens. In Firefox the
+// first load downloads the model first: the chips say so, and so does the button's tooltip.
 let loading: number | null = null;
+let downloading = false;
 let watching = false;
 
-function setLoading(progress: number | null) {
+const loadingMessage = (progress: number | null): ToContent =>
+  __FIREFOX__ && downloading ? { type: "loading", progress, download: true } : { type: "loading", progress };
+
+function setLoading(progress: number | null, download = false) {
   const shown = progress === null ? null : Math.floor(progress * 100);
-  if (shown === (loading === null ? null : Math.floor(loading * 100))) return;
+  if (shown === (loading === null ? null : Math.floor(loading * 100)) && download === downloading) return;
+  if (__FIREFOX__ && (download || downloading)) {
+    const title = download && progress !== null ? loadingTitle(progress, true) : (chrome.runtime.getManifest() as chrome.runtime.ManifestV2).browser_action?.default_title;
+    action.setTitle({ title: title ?? "Authentic" })?.catch(() => {});
+  }
   loading = progress;
-  for (const c of ports.keys()) send(c, { type: "loading", progress });
+  downloading = progress !== null && download;
+  for (const c of ports.keys()) send(c, loadingMessage(progress));
   if (progress !== null) {
     action.setBadgeText({ text: `${shown}%` })?.catch(() => {});
     action.setBadgeBackgroundColor({ color: "#2563eb" })?.catch(() => {});
@@ -121,7 +132,7 @@ async function watchLoad() {
       if (!__SHARE__ && s.backend !== "browser") break;
       const st = await engineStatus(s, true);
       if (st.state !== "loading") break;
-      setLoading(st.progress);
+      setLoading(st.progress, st.download);
       await new Promise((r) => setTimeout(r, 400));
     }
   } catch {
@@ -170,7 +181,7 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "authentic") return;
   const client = String(nextClient++);
   ports.set(client, port);
-  if (loading !== null) send(client, { type: "loading", progress: loading });
+  if (loading !== null) send(client, loadingMessage(loading));
   port.onMessage.addListener((msg: ToBackground) => {
     if (msg.type === "want") {
       const hit = scheduler.want(client, msg.hash, msg.text, msg.priority);

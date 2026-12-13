@@ -5,7 +5,9 @@
 //
 // engine/tvmjs.bundle.js and engine/model.wasm are built into the extension (build.mjs). The weights are the
 // MLC folder (tensor-cache.json, params_shard_*.bin, tokenizer.json, and authentic-model.json for runs after
-// v1-f): built in too (modelUrl ""), or any http(s) folder, which is fetched once into the Cache API.
+// v1-f): built in too (modelUrl ""), or any http(s) folder, which is fetched once into the Cache API. The Firefox
+// build has no built-in copy: modelUrl "" there is the pinned Hugging Face folder, downloaded on the first load
+// and checked file by file against its SHA-256 (weights.ts).
 //
 // v1-f's build has one `score` call per window. A surprisal-channel build (v1-j) has two passes per window over one
 // set of base weights (tools/mlc/README.md, section 5): trunk, base_top and vocab_stats give the frozen base
@@ -15,12 +17,15 @@ import { engineInfo, runText, scoreText, type AuthenticModel, type EngineInfo, t
 import { surprisalFeatures } from "./surprisal";
 import { QwenTokenizer } from "./tokenizer";
 import type { EngineStatus, RawResponse, RawResult, ScoreResponse, ToOffscreen } from "../shared/types";
-import { UNSUPPORTED, unsupported } from "../shared/wording";
+import { UNSUPPORTED, downloadText, unsupported } from "../shared/wording";
+import { HOSTED_WEIGHTS, PINNED, VerifiedCache } from "./weights";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const tvmjs: any; // engine/tvmjs.bundle.js, loaded by offscreen.html (background.html in Firefox)
 
 const BUILT_IN = "engine/weights/";
+/** The weights for modelUrl "": inside the extension, except in Firefox (Mozilla's store takes at most 200 MB). */
+const DEFAULT_WEIGHTS = __FIREFOX__ ? HOSTED_WEIGHTS : BUILT_IN;
 const CACHE_SCOPE = "authentic-model";
 
 interface Engine {
@@ -32,6 +37,7 @@ interface Engine {
 }
 
 const WEIGHTS_SHARE = 0.95; // of the load progress: fetching weights; the rest is compiling GPU shaders
+const DOWNLOAD_SHARE = 0.9; // of the load progress, when the load downloads the weights first (Firefox's first)
 const SYNC_EVERY = 32; // tensors loaded between waits for the GPU (fewerSyncs)
 const VOCAB_CHUNK = 128; // positions per vocab_stats call: 128 x 248,320 float32 logits is 127 MB on the GPU
 
@@ -39,7 +45,7 @@ let status: EngineStatus = { state: "idle", progress: 0, text: "not loaded" };
 let loaded: { url: string; engine: Promise<Engine> } | null = null;
 
 const resolveUrl = (modelUrl: string) => {
-  const u = new URL(modelUrl || BUILT_IN, location.href).href;
+  const u = new URL(modelUrl || DEFAULT_WEIGHTS, location.href).href;
   return u.endsWith("/") ? u : u + "/";
 };
 
@@ -108,20 +114,42 @@ async function load(url: string): Promise<Engine> {
   const ai = gpu.adapterInfo ?? {};
   status.adapter = [ai.vendor, ai.architecture].filter(Boolean).join(" ") || "unknown adapter";
   tvm.initWebGPU(gpu.device);
+  // the pinned Hugging Face weights (Firefox), downloaded once and checked; only after the GPU checks above, so a
+  // computer that can't run the model downloads nothing
+  const verified = __FIREFOX__ && url === HOSTED_WEIGHTS ? new VerifiedCache(url, PINNED.files, CACHE_SCOPE) : null;
+  let downloaded = 0; // the share of the progress the download took
+  if (__FIREFOX__ && verified) {
+    try {
+      const bytes = await verified.ensureAll((done, total) => {
+        status = { ...status, progress: (DOWNLOAD_SHARE * done) / total, text: downloadText(done, total), download: true };
+      });
+      if (bytes) downloaded = DOWNLOAD_SHARE;
+    } finally {
+      status = { ...status, download: undefined };
+    }
+  }
   // tvmjs reports the weights from 0 to 1, then the GPU shaders from 0 to 1 again: make it one rising progress,
-  // the weights taking nearly all of it
+  // the weights taking nearly all of it (after the download, if there was one)
   tvm.registerInitProgressCallback((r: { progress: number; text: string }) => {
-    const progress = /GPU shader modules/.test(r.text) ? WEIGHTS_SHARE + (1 - WEIGHTS_SHARE) * r.progress : WEIGHTS_SHARE * r.progress;
+    let progress = /GPU shader modules/.test(r.text) ? WEIGHTS_SHARE + (1 - WEIGHTS_SHARE) * r.progress : WEIGHTS_SHARE * r.progress;
+    if (__FIREFOX__) progress = downloaded + (1 - downloaded) * progress;
     status = { ...status, progress: Math.max(status.progress, progress), text: r.text.replace(/ It can take a while.*$/, "") };
   });
   const dev = tvm.webgpu();
   const direct = url.startsWith(chrome.runtime.getURL(""));
-  await tvm.fetchTensorCache(url, fewerSyncs(dev), direct ? { cacheScope: CACHE_SCOPE, artifactCache: new DirectFetch() } : { cacheScope: CACHE_SCOPE, cacheType: "cache" });
+  const cache =
+    __FIREFOX__ && verified
+      ? { cacheScope: CACHE_SCOPE, artifactCache: verified }
+      : direct
+        ? { cacheScope: CACHE_SCOPE, artifactCache: new DirectFetch() }
+        : { cacheScope: CACHE_SCOPE, cacheType: "cache" };
+  await tvm.fetchTensorCache(url, fewerSyncs(dev), cache);
   await dev.sync();
 
   /** A JSON file of the weights folder, cached like the weights; null if `optional` and the folder has none. */
   const json = async (name: string, optional = false): Promise<unknown> => {
     const key = url + name;
+    if (__FIREFOX__ && verified) return optional && !verified.has(name) ? null : verified.fetchWithCache(key, "json");
     if (direct) {
       const r = await fetch(key).catch(() => null);
       if (r?.ok) return r.json();

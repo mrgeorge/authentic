@@ -194,7 +194,8 @@ https://authentic.mattneligeorge.com/privacy/.
 `node e2e/share-smoke.mjs` checks the build without a GPU (permissions, popup, the message when WebGPU is missing);
 `--gpu` also loads the model and scores two synthetic posts. `node e2e/store-screenshots.mjs` remakes the captures
 in `store/captures/` with the real model on the GPU, and `node e2e/store-slides.mjs` (no GPU) frames them with
-headlines into the store's screenshots in `store/screenshots/` (the store takes five; `6-doc.png` is a spare).
+headlines into the store's screenshots in `store/screenshots/` (the Chrome Web Store takes five; `6-doc.png` is a
+spare). Mozilla's store gets the same slides, so none of them names a browser.
 `node e2e/store-activity.mjs` (any build, no GPU) captures the activity view over a made-up week, which the slide
 and the video mark as example data. `node e2e/store-video.mjs` (GPU and ffmpeg) records the extension labelling
 `fixtures/store-video-feed.html` (parody posts full of AI tells) and the doc page live, and makes the store's promo
@@ -202,21 +203,50 @@ video, `store/video/authentic-demo.mp4`, for YouTube.
 
 ## Firefox
 
-The Firefox build is the same as the Chrome store build ("Sharing it"): the in-browser engine only, with the
-weights built in, no **Local server** option, and the store name and notices.
+The Firefox build is the same as the Chrome store build ("Sharing it"): the in-browser engine only, no **Local
+server** option, and the store name and notices. One difference: it carries no weights. Mozilla's add-on store
+(AMO) takes packages of at most 200 MB, so the first load downloads the weights from Hugging Face instead (below).
 
 ```bash
-cd extension && AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> AUTHENTIC_MLC_WEIGHTS=<weights dir> npm run build
+cd extension && AUTHENTIC_BROWSER=firefox AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run build
 ```
 
-That builds `dist-firefox/`. Load it in Firefox at `about:debugging#/runtime/this-firefox` with **Load Temporary
-Add-on…**, choosing `dist-firefox/manifest.json` (it stays until Firefox quits), or run
-`npx web-ext run -s dist-firefox`. It runs on the adapted sites; others are switched on from the popup, which asks
-Firefox for access to each.
+That builds `dist-firefox/` (`AUTHENTIC_MLC_WEIGHTS` is ignored). Load it in Firefox at
+`about:debugging#/runtime/this-firefox` with **Load Temporary Add-on…**, choosing `dist-firefox/manifest.json` (it
+stays until Firefox quits), or run `npx web-ext run -s dist-firefox`. It runs on the adapted sites; others are
+switched on from the popup, which asks Firefox for access to each.
 
+- **Weights from Hugging Face.** The weights are `mattneligeorge/authentic-v1-webgpu` on Hugging Face, pinned to one
+  commit. `src/engine/webgpu-weights.json` names the repository and commit, and lists each file's SHA-256 and size.
+  - The first load downloads them (1.1 GB) into the Cache API, 4 files at a time, from
+    `https://huggingface.co/<repo>/resolve/<commit>/`. That happens only after the GPU checks pass, so a computer
+    that can't run the model downloads nothing. Later loads read the cache.
+  - A file is kept only once its size and SHA-256 match, and its cache entry is marked with the SHA-256
+    (`VerifiedCache` in `src/engine/weights.ts`, which is also tvmjs's artifact cache for the load). An entry
+    without the mark, or of the wrong size, is dropped. A file that doesn't match fails the load with an error that
+    names it (both hashes in full). The next text to score loads again, keeping the files that matched and
+    downloading the rest. A file only partly downloaded is never put in the cache.
+  - A bad connection doesn't fail the load at once (`DOWNLOAD_POLICY`). When a file's download drops, or brings no
+    bytes for 60 s, it tries again after a wait (1, 2, 4, 8 s), asking with a Range request for only the bytes still
+    missing; Hugging Face answers those with 206. Only tries that bring nothing count: after 5 in a row the load
+    fails. A server that ignores the range sends the whole file, which starts it over. A file pieced together from
+    several tries is still hashed whole, and if it doesn't match it is downloaded once more in one go before the load
+    fails.
+  - Up to 4 files download at once, largest first, each held in memory until it is checked and stored. Only the
+    first, `params_shard_0.bin` (254 MB), is large; the rest are at most 33 MB, so the downloads hold about 350 MB at
+    the peak.
+  - The requests send no cookies and no referrer, and skip the HTTP cache, so there is one copy on disk.
+  - The manifest asks for `unlimitedStorage`, so Firefox doesn't evict the 1.1 GB.
+  - While it downloads, the page's waiting chips read "Downloading model". Their tooltip and the toolbar button's
+    say that only the first load downloads the model (about 1.1 GB) and later loads read Firefox's cache, and the
+    popup counts the megabytes. The download is the first 90% of the progress bar; loading onto the GPU is the
+    rest. A load from the cache reads as in Chrome.
+  - To use new weights, upload them to the Hugging Face repository and put the new commit and checksums in
+    `webgpu-weights.json`. Old cache entries are then dropped, since their marks no longer match.
 - **WebGPU.** Firefox turns it on by default from version 141 on Windows and 145 on Apple Silicon Macs (147 on
   every Mac). On Linux and Android it is still off unless you turn it on, so there the in-browser scorer reports
-  that WebGPU is missing.
+  that WebGPU is missing. The manifest asks for Firefox 142, the first version whose Android build reads
+  `data_collection_permissions` (`web-ext lint` warns otherwise); the add-on is listed for desktop only.
 - **Nine storage buffers.** Firefox on a Mac lets a shader bind 9 storage buffers, where tvmjs asks for 10, so the
   build lowers tvmjs's request to what the GPU offers (`forFirefox` in `build.mjs`). The four kernels that bind 10
   are KV-cache attention the engine never calls, since every window starts a fresh sequence.
@@ -232,17 +262,38 @@ Firefox for access to each.
 - **Testing it.** `node e2e/firefox-engine.mjs` is `e2e/browser-engine.mjs` for Firefox: it loads `dist-firefox/`
   into an installed Firefox over Marionette (Playwright's Firefox can't load add-ons), allows it on 127.0.0.1 as
   the popup would, waits for badges on the
-  fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU. In
+  fixture pages and writes the engine's scores to `e2e/out/firefox-engine/browser.json`. It needs a GPU. Each run
+  starts from a fresh profile and so downloads the weights; `PROFILE=<dir>` keeps the profile, and the second run on
+  it should load from the cache (it prints which). In
   Firefox 162 on an M4 Pro, the 13 texts get the same verdicts as in Chrome, P(AI) within 0.0001 and the same
-  spans. Loading takes about 4 s from the built-in copy (2.5 s in Chrome), and scoring is about 2× slower.
+  spans. Loading took about 4 s from a built-in copy of the weights (2.5 s in Chrome), and scoring is about 2× slower.
 - **GPU waits cost 100 ms.** Firefox checks for finished GPU work every 100 ms, so each wait for the GPU takes that
   long, even when it is idle (Chrome: under 0.1 ms). tvmjs waits after every one of the model's 695 tensors as it
   loads them, which took 70 s, so the engine waits only every 32 (`fewerSyncs` in `src/engine/host.ts`).
-- **Not in Mozilla's store yet.** Its store takes add-ons of at most 200 MB, so a Firefox package can't carry
-  the 1 GB of weights. It would have to download them once into the browser's cache instead, from the pinned
-  Hugging Face repository `mattneligeorge/authentic-v1-webgpu`.
-  `npx web-ext lint -s <dir>` checks a build without its weights (it refuses files that size). It warns about one
-  `innerHTML`, the static globe icon in `src/shared/controls.ts`.
+- **Lint.** `npx web-ext lint -s dist-firefox` reports no errors. It warns about `innerHTML` twice, in the popup
+  and the options page: both are the static globe icon in `src/shared/controls.ts`.
+
+### Submitting it to Mozilla
+
+```bash
+cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run package:firefox
+```
+
+```bash
+cd extension && npm run source
+```
+
+The first is `AUTHENTIC_BROWSER=firefox npm run build -- --zip`: it builds `dist-firefox/` and packs it as
+`release/authentic-firefox-<version>.zip`, about 1.2 MB, the file to upload. It stops if the zip is over 200 MB.
+The second packs the source archive AMO asks for with bundled code, `release/authentic-firefox-<version>-source.zip`:
+the whole repository at the current commit (`git archive`, `scripts/source-archive.mjs`). It refuses to run with
+uncommitted changes, so build the package from the same commit.
+
+`store/firefox/` has the rest:
+- `REVIEWER-NOTES.md`, for AMO's "Notes to reviewer": how to build the package, where the engine files come from,
+  and why the downloaded weights are data.
+- `listing.md`: the listing's text, categories, screenshots (`store/screenshots/`) and privacy policy, for desktop
+  Firefox only.
 
 ## What you'll see
 
@@ -296,7 +347,7 @@ src/shared/     /score types (mirror src/authentic/server/schema.py), settings, 
                 user-facing wording, controls (switches and site icons for the popup and options page)
 fixtures/       synthetic feed, article, forum and Notion-like pages
 icons/          the extension's icons (scripts/make-icons.mjs)
-store/          the share build's notices, screenshots and promo tiles
+store/          the share build's notices, screenshots and promo tiles; firefox/: AMO's listing and reviewer notes
 ```
 
 ## Tests
