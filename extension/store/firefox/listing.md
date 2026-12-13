@@ -73,15 +73,14 @@ ai detection, ai text, chatgpt, linkedin, writing
 
 ## Screenshots
 
-`store/firefox/screenshots/` (1280 × 800), made by `AUTHENTIC_BROWSER=firefox node e2e/store-slides.mjs`. They are
-the Chrome store's slides (`store/screenshots/`), except that `4-private.png` says the model runs inside Firefox.
-Upload these six, in this order, with these captions:
+`store/screenshots/` (1280 × 800, `e2e/store-slides.mjs`): the Chrome store's slides, which name no browser. Upload
+all six, in this order, with these captions:
 1. `1-feed.png`: Labels on each post as you scroll.
 2. `2-details.png`: Click a label to see which passages read as AI and how strong the signal is.
 3. `6-doc.png`: Docs and articles get a label for each section.
 4. `3-activity.png`: How much of your feed reads as AI, site by site (example data). Only counts are kept, on your
    computer.
-5. `4-private.png`: The model runs on your GPU, inside Firefox. Text never leaves your browser.
+5. `4-private.png`: The model runs on your GPU, inside your browser. Text never leaves your browser.
 6. `5-careful.png`: Calibrated to give at most 1 in 100 human texts an AI label.
 
 ## Support
