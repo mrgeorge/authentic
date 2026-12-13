@@ -25,28 +25,45 @@ class MemoryCache {
   }
 }
 
-/** A weights folder: its files, the pinned list for it, a fake fetch serving it (overridable per file) and a cache. */
-function folder(contents: Record<string, Uint8Array>) {
+type Serve = (init: RequestInit | undefined, n: number) => Response | Promise<Response>;
+
+/** The range a request asks for ("bytes=1000-" gives 1000), or 0. */
+const rangeFrom = (init?: RequestInit) => Number(/^bytes=(\d+)-$/.exec(new Headers(init?.headers).get("range") ?? "")?.[1] ?? 0);
+
+/** A file served as Hugging Face does: the whole of it (200), or the rest from a Range request (206). */
+function served(b: Uint8Array, init?: RequestInit): Response {
+  const from = rangeFrom(init);
+  if (!from) return new Response(b.slice());
+  return new Response(b.slice(from), { status: 206, headers: { "content-range": `bytes ${from}-${b.length - 1}/${b.length}` } });
+}
+
+/** A weights folder: its files, the pinned list for it, a fake server for it (overridable per file: `serve` gets
+ * the request and how many times that file was asked for before), and a cache. Downloads don't wait between tries,
+ * and give up on a try after 50 ms without bytes. */
+function folder(contents: Record<string, Uint8Array>, policy = { tries: 3, backoffMs: 0, stallMs: 50 }) {
   const files: Record<string, PinnedFile> = {};
   for (const [name, b] of Object.entries(contents)) files[name] = { sha256: hex(b), size: b.length };
   const memory = new MemoryCache();
   const calls: { url: string; init?: RequestInit }[] = [];
-  const serve = new Map<string, () => Response>();
+  const serve = new Map<string, Serve>();
   const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    const name = url.slice(BASE.length);
+    const n = calls.filter((c) => c.url === url).length;
     calls.push({ url, init });
-    const custom = serve.get(url.slice(BASE.length));
-    if (custom) return custom();
-    const b = contents[url.slice(BASE.length)];
-    return b ? new Response(b.slice()) : new Response("not found", { status: 404 });
+    const custom = serve.get(name);
+    if (custom) return custom(init, n);
+    const b = contents[name];
+    return b ? served(b, init) : new Response("not found", { status: 404 });
   }) as typeof fetch;
   const caches = { open: async () => memory } as unknown as CacheStorage;
-  const cache = new VerifiedCache(BASE, files, "test-scope", { fetch: fakeFetch, caches });
+  const cache = new VerifiedCache(BASE, files, "test-scope", { fetch: fakeFetch, caches, ...policy });
   return { files, memory, calls, serve, cache };
 }
 
-/** A response whose body sends `first` bytes and then fails, as a dropped connection does. */
-function cutOff(b: Uint8Array, first: number): Response {
+/** A body that sends `first` bytes and then fails, as a dropped connection does (or, with `hang`, never sends more
+ * and never ends, as a stalled one does). */
+function cutOff(b: Uint8Array, first: number, opts: { hang?: boolean; status?: number; headers?: HeadersInit } = {}): Response {
   let sent = false;
   return new Response(
     new ReadableStream<Uint8Array>({
@@ -54,10 +71,19 @@ function cutOff(b: Uint8Array, first: number): Response {
         if (!sent) {
           sent = true;
           c.enqueue(b.slice(0, first));
-        } else c.error(new TypeError("NetworkError when attempting to fetch resource."));
+        } else if (opts.hang) return new Promise(() => {});
+        else c.error(new TypeError("Error in input stream"));
       },
     }),
+    { status: opts.status ?? 200, headers: opts.headers },
   );
+}
+
+/** The bytes `onBytes`-style progress adds up to for one file's download. */
+async function downloadCounting(cache: VerifiedCache, url: string): Promise<number> {
+  let total = 0;
+  await cache.download(url, undefined, (n) => (total += n));
+  return total;
 }
 
 const files = { "tensor-cache.json": new TextEncoder().encode('{"records":[]}'), "params_shard_0.bin": bytes(5000, 1), "params_shard_1.bin": bytes(300, 2) };
@@ -140,21 +166,124 @@ describe("VerifiedCache", () => {
     expect(await f.cache.isCached(BASE + "params_shard_1.bin")).toBe(true);
   });
 
-  it("keeps nothing of a download that is cut off", async () => {
+  it("resumes a download that is cut off from where it stopped, with a Range request", async () => {
     const f = folder(files);
-    f.serve.set("params_shard_0.bin", () => cutOff(files["params_shard_0.bin"], 1000));
-    await expect(f.cache.ensureAll()).rejects.toThrow(/failed: params_shard_0\.bin: NetworkError/);
+    const b = files["params_shard_0.bin"];
+    f.serve.set("params_shard_0.bin", (init, n) => (n === 0 ? cutOff(b, 1000) : served(b, init)));
+    expect(await downloadCounting(f.cache, BASE + "params_shard_0.bin")).toBe(5000);
+    expect(f.calls.map((c) => new Headers(c.init?.headers).get("range"))).toEqual([null, "bytes=1000-"]);
+    expect(f.memory.entries.get(BASE + "params_shard_0.bin")!.body).toEqual(b);
+  });
+
+  it("keeps resuming while each try brings more, however many tries that takes", async () => {
+    const f = folder(files, { tries: 2, backoffMs: 0, stallMs: 50 });
+    const b = files["params_shard_0.bin"];
+    // the connection drops after every 700 bytes
+    f.serve.set("params_shard_0.bin", (init) => {
+      const from = rangeFrom(init);
+      const rest = b.slice(from);
+      const headers = from ? { "content-range": `bytes ${from}-${b.length - 1}/${b.length}` } : undefined;
+      return rest.length > 700 ? cutOff(rest, 700, { status: from ? 206 : 200, headers }) : served(b, init);
+    });
+    await f.cache.download(BASE + "params_shard_0.bin");
+    expect(f.calls.length).toBe(8);
+    expect(await f.cache.isCached(BASE + "params_shard_0.bin")).toBe(true);
+  });
+
+  it("gives up on a try that stalls, and resumes", async () => {
+    const f = folder(files);
+    const b = files["params_shard_0.bin"];
+    f.serve.set("params_shard_0.bin", (init, n) => (n === 0 ? cutOff(b, 1000, { hang: true }) : served(b, init)));
+    expect(await downloadCounting(f.cache, BASE + "params_shard_0.bin")).toBe(5000);
+    expect(f.calls.length).toBe(2);
+    // the stalled try's fetch was aborted
+    expect(f.calls[0].init?.signal?.aborted).toBe(true);
+  });
+
+  it("gives up on a request that never answers, even if it ignores the abort", async () => {
+    const f = folder(files);
+    f.serve.set("params_shard_1.bin", (init, n) => (n === 0 ? new Promise<Response>(() => {}) : served(files["params_shard_1.bin"], init)));
+    await f.cache.download(BASE + "params_shard_1.bin");
+    expect(f.calls.length).toBe(2);
+  });
+
+  it("fails the load after the tries in a row that bring nothing, keeping nothing", async () => {
+    const f = folder(files);
+    f.serve.set("params_shard_0.bin", (_, n) => (n === 0 ? cutOff(files["params_shard_0.bin"], 1000) : new Promise<Response>(() => {})));
+    await expect(f.cache.download(BASE + "params_shard_0.bin")).rejects.toThrow(
+      /^the model's download from huggingface\.co failed: params_shard_0\.bin: no data for 0 s \(3 tries without progress\)$/,
+    );
+    expect(f.calls.length).toBe(4); // the try that brought 1000 bytes, then 3 that brought none
     expect(f.memory.entries.has(BASE + "params_shard_0.bin")).toBe(false);
   });
 
-  it("refuses a file shorter or longer than pinned, or an HTTP error", async () => {
+  it("starts over from byte 0 when the server ignores the range, counting the progress back", async () => {
+    const f = folder(files);
+    const b = files["params_shard_0.bin"];
+    f.serve.set("params_shard_0.bin", (_, n) => (n === 0 ? cutOff(b, 1000) : new Response(b.slice())));
+    const steps: number[] = [];
+    await f.cache.download(BASE + "params_shard_0.bin", undefined, (n) => steps.push(n));
+    expect(steps).toContain(-1000);
+    expect(steps.reduce((a, n) => a + n, 0)).toBe(5000);
+    expect(f.memory.entries.get(BASE + "params_shard_0.bin")!.body).toEqual(b);
+  });
+
+  it("starts over when the server sends a different range", async () => {
+    const f = folder(files);
+    const b = files["params_shard_0.bin"];
+    f.serve.set("params_shard_0.bin", (init, n) =>
+      n === 0 ? cutOff(b, 1000) : n === 1 ? new Response(b.slice(500), { status: 206, headers: { "content-range": "bytes 500-4999/5000" } }) : served(b, init),
+    );
+    await f.cache.download(BASE + "params_shard_0.bin");
+    expect(new Headers(f.calls[2].init?.headers).get("range")).toBeNull();
+    expect(await f.cache.isCached(BASE + "params_shard_0.bin")).toBe(true);
+  });
+
+  it("downloads a resumed file once more in one go when its pieces don't match, then gives up", async () => {
+    const f = folder(files);
+    const b = files["params_shard_0.bin"];
+    const bad = b.slice();
+    bad[3000] ^= 1;
+    // a cut, then a resumed tail that is wrong; then the whole file, right
+    f.serve.set("params_shard_0.bin", (init, n) => (n === 0 ? cutOff(b, 1000) : n === 1 ? served(bad, init) : served(b, init)));
+    await f.cache.download(BASE + "params_shard_0.bin");
+    expect(f.calls.length).toBe(3);
+    expect(await f.cache.isCached(BASE + "params_shard_0.bin")).toBe(true);
+
+    // and when the whole file is wrong too, the load fails
+    const g = folder(files);
+    g.serve.set("params_shard_0.bin", (init, n) => (n === 0 ? cutOff(b, 1000) : served(bad, init)));
+    await expect(g.cache.download(BASE + "params_shard_0.bin")).rejects.toThrow(/doesn't match its pinned SHA-256/);
+    expect(g.calls.length).toBe(3);
+    expect(g.memory.entries.size).toBe(0);
+  });
+
+  it("shows both hashes in full when a file doesn't match", async () => {
+    const f = folder(files);
+    const bad = files["params_shard_1.bin"].slice();
+    bad[7] ^= 1;
+    f.serve.set("params_shard_1.bin", () => new Response(bad));
+    const err = (await f.cache.download(BASE + "params_shard_1.bin").catch((e: Error) => e)) as Error;
+    expect(err.message).toContain(`(got ${hex(bad)}, want ${hex(files["params_shard_1.bin"])})`);
+    expect(f.calls.length).toBe(1); // a whole file that doesn't match isn't tried again in this load
+  });
+
+  it("retries a busy server, but not a missing file", async () => {
+    const f = folder(files);
+    f.serve.set("params_shard_1.bin", (init, n) => (n === 0 ? new Response("busy", { status: 503 }) : served(files["params_shard_1.bin"], init)));
+    await f.cache.download(BASE + "params_shard_1.bin");
+    expect(f.calls.length).toBe(2);
+    f.serve.set("params_shard_0.bin", () => new Response("gone", { status: 404 }));
+    await expect(f.cache.download(BASE + "params_shard_0.bin")).rejects.toThrow(/params_shard_0\.bin: HTTP 404$/);
+    expect(f.calls.filter((c) => c.url.endsWith("params_shard_0.bin")).length).toBe(1);
+  });
+
+  it("refuses a file that is always shorter or longer than pinned", async () => {
     const f = folder(files);
     f.serve.set("params_shard_0.bin", () => new Response(files["params_shard_0.bin"].slice(0, 4999)));
-    await expect(f.cache.addToCache(BASE + "params_shard_0.bin")).rejects.toThrow(/stopped after 4999 of its 5000 bytes/);
+    await expect(f.cache.download(BASE + "params_shard_0.bin")).rejects.toThrow(/without progress/);
     f.serve.set("params_shard_0.bin", () => new Response(bytes(5001, 1)));
-    await expect(f.cache.addToCache(BASE + "params_shard_0.bin")).rejects.toThrow(/longer than its pinned 5000 bytes/);
-    f.serve.set("params_shard_0.bin", () => new Response("gone", { status: 404 }));
-    await expect(f.cache.addToCache(BASE + "params_shard_0.bin")).rejects.toThrow(/params_shard_0\.bin: HTTP 404/);
+    await expect(f.cache.download(BASE + "params_shard_0.bin")).rejects.toThrow(/longer than its pinned 5000 bytes \(3 tries without progress\)/);
     expect(f.memory.entries.size).toBe(0);
   });
 

@@ -224,8 +224,17 @@ switched on from the popup, which asks Firefox for access to each.
   - A file is kept only once its size and SHA-256 match, and its cache entry is marked with the SHA-256
     (`VerifiedCache` in `src/engine/weights.ts`, which is also tvmjs's artifact cache for the load). An entry
     without the mark, or of the wrong size, is dropped. A file that doesn't match fails the load with an error that
-    names it. The next text to score loads again, keeping the files that matched and downloading the rest. A download
-    that is cut off (Firefox quits, the network drops) leaves nothing in the cache.
+    names it (both hashes in full). The next text to score loads again, keeping the files that matched and
+    downloading the rest. A file only partly downloaded is never put in the cache.
+  - A bad connection doesn't fail the load at once (`DOWNLOAD_POLICY`). When a file's download drops, or brings no
+    bytes for 60 s, it tries again after a wait (1, 2, 4, 8 s), asking with a Range request for only the bytes still
+    missing; Hugging Face answers those with 206. Only tries that bring nothing count: after 5 in a row the load
+    fails. A server that ignores the range sends the whole file, which starts it over. A file pieced together from
+    several tries is still hashed whole, and if it doesn't match it is downloaded once more in one go before the load
+    fails.
+  - Up to 4 files download at once, largest first, each held in memory until it is checked and stored. Only the
+    first, `params_shard_0.bin` (254 MB), is large; the rest are at most 33 MB, so the downloads hold about 350 MB at
+    the peak.
   - The requests send no cookies and no referrer, and skip the HTTP cache, so there is one copy on disk.
   - The manifest asks for `unlimitedStorage`, so Firefox doesn't evict the 1.1 GB.
   - While it downloads, the page's waiting chips read "Downloading model". Their tooltip and the toolbar button's
