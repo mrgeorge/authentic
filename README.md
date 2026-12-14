@@ -13,7 +13,7 @@ Authentic is a small open model that spots AI-written text, and a browser extens
 As you scroll, it labels posts, comments and documents that read as AI-written and highlights the passages that
 read that way. The model runs on your own GPU, so nothing you read leaves your computer.
 
-- **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg)
+- **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live)
   · [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live)
 - **Model:** [mattneligeorge/authentic-v1](https://huggingface.co/mattneligeorge/authentic-v1), and its 4-bit
   browser build, [authentic-v1-webgpu](https://huggingface.co/mattneligeorge/authentic-v1-webgpu)

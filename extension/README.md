@@ -2,7 +2,7 @@
 
 > Written with Claude Code.
 
-Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg)
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live)
 or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live). It is
 one extension with a download for each browser; this page is about building and running it yourself.
 
