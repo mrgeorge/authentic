@@ -22,6 +22,12 @@
 // them from Hugging Face, pinned and checked (src/engine/weights.ts). It needs AUTHENTIC_TVMJS and AUTHENTIC_MLC_WASM
 // only, and ignores AUTHENTIC_MLC_WEIGHTS. --zip packs it as release/authentic-firefox-<version>.zip, the file to
 // upload to addons.mozilla.org; `npm run source` packs the source archive that goes with it.
+//
+// AUTHENTIC_BROWSER=edge makes the build for Microsoft Edge, into dist-edge/ by default (README, "Microsoft Edge"):
+// the Chrome store build (Manifest V3, the engine in an offscreen document), but like Firefox's without weights,
+// downloading them on first use. Edge Add-ons publishes no package limit, but its upload page is
+// reported to fail above about 35 MB, far below the 1.1 GB of weights. It needs AUTHENTIC_TVMJS and
+// AUTHENTIC_MLC_WASM only. --zip packs it as release/authentic-edge-<version>.zip, the file to upload to Edge Add-ons.
 import { execFileSync } from "node:child_process";
 import { build, context } from "esbuild";
 import { cpSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -29,21 +35,24 @@ import { join, resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
 const browser = process.env.AUTHENTIC_BROWSER || "chrome";
-if (!["chrome", "firefox"].includes(browser)) throw new Error(`unknown AUTHENTIC_BROWSER ${browser}`);
+if (!["chrome", "firefox", "edge"].includes(browser)) throw new Error(`unknown AUTHENTIC_BROWSER ${browser}`);
 const firefox = browser === "firefox";
+const edge = browser === "edge";
+// Firefox and Edge download the weights on first use instead of carrying them (src/engine/weights.ts)
+const download = firefox || edge;
+const BROWSER_NAME = { chrome: "Chrome", firefox: "Firefox", edge: "Microsoft Edge" }[browser];
 if (process.env.AUTHENTIC_FLAVOR && process.env.AUTHENTIC_FLAVOR !== "share") throw new Error(`unknown AUTHENTIC_FLAVOR ${process.env.AUTHENTIC_FLAVOR}`);
-// Firefox gets only the in-browser engine, like the Chrome store build: no local-server option
-const share = process.env.AUTHENTIC_FLAVOR === "share" || firefox;
-const dist = process.env.AUTHENTIC_DIST || (firefox ? "dist-firefox" : share ? "dist-share" : "dist");
+// Firefox and Edge get only the in-browser engine, like the Chrome store build: no local-server option
+const share = process.env.AUTHENTIC_FLAVOR === "share" || browser !== "chrome";
+const dist = process.env.AUTHENTIC_DIST || (browser !== "chrome" ? `dist-${browser}` : share ? "dist-share" : "dist");
 const { AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm } = process.env;
-// Firefox's package downloads its weights instead (src/engine/weights.ts)
-const weights = firefox ? undefined : process.env.AUTHENTIC_MLC_WEIGHTS;
-if (firefox && process.env.AUTHENTIC_MLC_WEIGHTS) console.log("AUTHENTIC_MLC_WEIGHTS ignored: the Firefox build downloads its weights");
+const weights = download ? undefined : process.env.AUTHENTIC_MLC_WEIGHTS;
+if (download && process.env.AUTHENTIC_MLC_WEIGHTS) console.log(`AUTHENTIC_MLC_WEIGHTS ignored: the ${BROWSER_NAME} build downloads its weights`);
 if (share) {
-  const missing = Object.entries({ AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, ...(firefox ? {} : { AUTHENTIC_MLC_WEIGHTS: weights }) })
+  const missing = Object.entries({ AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm, ...(download ? {} : { AUTHENTIC_MLC_WEIGHTS: weights }) })
     .filter(([, v]) => !v)
     .map(([k]) => k);
-  if (missing.length) throw new Error(`the ${firefox ? "Firefox" : "share"} build needs the engine built in: set ${missing.join(", ")}`);
+  if (missing.length) throw new Error(`the ${browser === "chrome" ? "share" : BROWSER_NAME} build needs the engine built in: set ${missing.join(", ")}`);
 }
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(`${dist}/engine`, { recursive: true });
@@ -59,18 +68,20 @@ if (share) {
   Object.assign(manifest, {
     name: "Authentic: Detect AI Text",
     short_name: "Authentic",
-    description: `Labels posts and docs that read as AI-written. The model runs on your GPU in ${firefox ? "Firefox" : "Chrome"}; text never leaves your browser.`,
-    permissions: ["storage", "activeTab", "offscreen", "scripting"],
+    // one description for every store: it names no browser
+    description: "Labels posts and docs that read as AI-written. The model runs on your GPU, in your browser; text never leaves it.",
+    // unlimitedStorage: downloaded weights (1.1 GB in the Cache API) are kept, not evicted when space runs low
+    permissions: ["storage", "activeTab", "offscreen", "scripting", ...(download ? ["unlimitedStorage"] : [])],
     optional_host_permissions: ["https://*/*", "http://*/*"],
   });
   delete manifest.host_permissions;
   manifest.content_scripts[0].matches = sites.map((s) => `https://*.${s}/*`);
   for (const f of ["store/NOTICE.md", "store/LICENSE-Apache-2.0.txt"]) cpSync(f, `${dist}/${f.split("/").pop()}`);
-  if (firefox) {
-    // the Firefox package has no engine/weights/: its notice says where the weights come from instead
+  if (download) {
+    // a package without engine/weights/: its notice says where the weights come from instead
     const built = "(`engine/weights/`, `engine/model.wasm`)";
     const notice = readFileSync("store/NOTICE.md", "utf8");
-    if (!notice.includes(built)) throw new Error(`store/NOTICE.md: no "${built}" to adapt for Firefox`);
+    if (!notice.includes(built)) throw new Error(`store/NOTICE.md: no "${built}" to adapt for ${BROWSER_NAME}`);
     const { repo, commit } = JSON.parse(readFileSync("src/engine/webgpu-weights.json", "utf8"));
     writeFileSync(`${dist}/NOTICE.md`, notice.replace(built, `(\`engine/model.wasm\`, and the weights it downloads on first use from https://huggingface.co/${repo} at commit ${commit})`));
   }
@@ -102,8 +113,7 @@ function forFirefox(js) {
  * the engine in it holds the model in GPU memory (a V3 background page is unloaded when idle). */
 function toFirefox(m) {
   m.manifest_version = 2;
-  // unlimitedStorage: the downloaded weights (1.1 GB in the Cache API) are kept, not evicted when space runs low
-  m.permissions = [...m.permissions.filter((p) => p !== "offscreen"), "unlimitedStorage", ...(m.host_permissions ?? [])];
+  m.permissions = [...m.permissions.filter((p) => p !== "offscreen"), ...(m.host_permissions ?? [])];
   delete m.host_permissions;
   // V2 asks for optional sites in optional_permissions
   m.optional_permissions = m.optional_host_permissions;
@@ -147,7 +157,7 @@ if (weights) {
   engine.weights = existsSync(`${dist}/engine/weights/tensor-cache.json`);
 }
 console.log(
-  `in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : firefox && k === "weights" ? "downloaded on first use" : "no"}`).join(", ")}`,
+  `in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : download && k === "weights" ? "downloaded on first use" : "no"}`).join(", ")}`,
 );
 
 /** In the Firefox build, the engine runs in the background page instead of an offscreen document. */
@@ -172,7 +182,12 @@ const options = {
   target: firefox ? "firefox141" : "chrome120",
   sourcemap: "inline",
   logLevel: "info",
-  define: { __SHARE__: String(share), __FIREFOX__: String(firefox), ...(firefox ? { chrome: "browser" } : {}) },
+  define: {
+    __SHARE__: String(share),
+    __FIREFOX__: String(firefox),
+    __DOWNLOAD__: String(download),
+    ...(firefox ? { chrome: "browser" } : {}),
+  },
   plugins: firefox ? [engineInline] : [],
   // the share build folds the dev-only branches away (no server code ships), keeping names readable for review
   ...(share ? { minifySyntax: true, sourcemap: false } : {}),
@@ -185,15 +200,16 @@ if (watch) {
   await build(options);
   if (process.argv.includes("--zip")) {
     mkdirSync("release", { recursive: true });
-    const zip = resolve(`release/authentic-${firefox ? "firefox-" : ""}${manifest.version}.zip`);
+    const zip = resolve(`release/authentic-${browser === "chrome" ? "" : `${browser}-`}${manifest.version}.zip`);
     rmSync(zip, { force: true });
     // the 4-bit weight shards barely compress, so they are stored as they are
     execFileSync("zip", ["-r", "-q", "-X", "-n", ".bin", zip, "."], { cwd: dist });
     const size = statSync(zip).size;
-    if (firefox) {
+    if (download) {
       console.log(`${zip}: ${(size / 1e6).toFixed(1)} MB`);
-      // addons.mozilla.org refuses larger uploads
-      if (size > 200e6) throw new Error(`${zip} is over addons.mozilla.org's 200 MB limit`);
+      // addons.mozilla.org refuses larger uploads; Edge Add-ons' upload page is reported to fail above about 35 MB
+      if (firefox && size > 200e6) throw new Error(`${zip} is over addons.mozilla.org's 200 MB limit`);
+      if (edge && size > 35e6) console.warn(`${zip} is over the 35 MB that Edge Add-ons' upload page is reported to take`);
     } else console.log(`${zip}: ${(size / 1e9).toFixed(2)} GB`);
   }
 }

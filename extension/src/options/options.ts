@@ -4,7 +4,6 @@
 import { BUCKETS, SPAN_LABEL, spanStart, summarize, type ActivityEvent, type Bucket, type Span, type Tally } from "../shared/activity";
 import { siteIcon, siteRow, toggle } from "../shared/controls";
 import { ALL_ORIGINS, DEFAULT_SITES, defaultOn, domainKey, getSettings, originsFor, setSettings } from "../shared/settings";
-import { BROWSER } from "../shared/wording";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -169,7 +168,7 @@ async function setupSites() {
 
   const all = $<HTMLInputElement>("all-sites");
   all.checked = s.allSites && (!__SHARE__ || (await chrome.permissions.contains({ origins: ALL_ORIGINS })));
-  if (__SHARE__) $("all-sites-note").append(` Switching it on asks ${BROWSER} to let this extension read every site.`);
+  if (__SHARE__) $("all-sites-note").append(` Switching it on asks your browser to let this extension read every site.`);
   all.addEventListener("change", () => {
     if (!__SHARE__) return void setSettings({ allSites: all.checked });
     // inside the click: Chrome shows its permission prompt only during a user gesture
@@ -192,7 +191,7 @@ async function setupSites() {
     // inside the submit: Chrome shows its permission prompt only during a user gesture
     const access = __SHARE__ ? chrome.permissions.request({ origins: originsFor(key) }) : Promise.resolve(true);
     void access.then(async (ok) => {
-      if (!ok) return void (note.textContent = `${BROWSER} didn't allow reading ${key}, so it wasn't added.`);
+      if (!ok) return void (note.textContent = `The browser didn't allow reading ${key}, so it wasn't added.`);
       const cur = await getSettings();
       await setSettings({ sites: { ...cur.sites, [key]: true } });
       input.value = "";
@@ -226,7 +225,7 @@ async function renderOthers() {
       if (__SHARE__ && !on && !(await chrome.permissions.contains({ origins: originsFor(key) }))) {
         const allow = el("button", undefined, "Allow access");
         allow.addEventListener("click", () => void chrome.permissions.request({ origins: originsFor(key) }));
-        li.append(el("span", "warn", `${BROWSER} no longer lets it read this site`), allow);
+        li.append(el("span", "warn", "The browser no longer lets it read this site"), allow);
       }
       const remove = el("button", undefined, "Remove");
       remove.disabled = on;

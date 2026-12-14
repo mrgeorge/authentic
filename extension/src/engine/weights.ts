@@ -1,5 +1,6 @@
-// The Firefox build's weights: downloaded on first use from Hugging Face, since Mozilla's add-on store takes packages
-// of at most 200 MB and the 4-bit weights are 1.1 GB. They come from one pinned commit of the repository in
+// The Firefox and Edge builds' weights: downloaded on first use from Hugging Face, since Mozilla's add-on store
+// takes packages of at most 200 MB, Edge Add-ons' upload page is reported to fail above about 35 MB, and the 4-bit
+// weights are 1.1 GB. They come from one pinned commit of the repository in
 // webgpu-weights.json, which also holds every file's SHA-256 and size. A file is kept in the browser's cache (the
 // Cache API) only once it has its exact size and SHA-256, and each entry is marked with the SHA-256 it was checked
 // against; an entry without the right mark is dropped and downloaded again. So a download that is cut off, or bytes

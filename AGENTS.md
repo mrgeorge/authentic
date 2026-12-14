@@ -3,7 +3,7 @@
 Guidance for AI coding agents (and people) working in this repository. `CLAUDE.md` imports this file.
 
 Authentic is a 2B-parameter AI-text detector (Qwen3.5-2B-Base, LoRA and three heads) and a browser extension for
-Chrome and Firefox that runs it on the user's GPU with WebGPU. This repository holds the deployable code and its
+Chrome, Firefox and Microsoft Edge that runs it on the user's GPU with WebGPU. This repository holds the deployable code and its
 docs: the Python package that builds data, trains, calibrates and evaluates the model, the local `/score` server,
 the example viewer, the MLC compile tools and the extension. Experiment logs, ablation queues and paper drafts are
 not kept here.
@@ -72,15 +72,15 @@ Before you say a change is done, run the checks for what you touched and report 
 
 ## The extension
 
-- **Three builds** from `extension/build.mjs`: the dev build (`npm run build`: can score through the local server,
-  titled "(dev)"), the Chrome store build (`AUTHENTIC_FLAVOR=share`, `npm run package`) and the Firefox build
-  (`AUTHENTIC_BROWSER=firefox`, `npm run package:firefox`). The store builds run the in-browser engine only, under
-  the store name "Authentic: Detect AI Text", with no local-server code or 127.0.0.1 access.
-  `extension/test/build.test.ts` checks this. Chrome and Firefox get the same features; describe them as one
-  extension with two downloads.
+- **Four builds** from `extension/build.mjs`: the dev build (`npm run build`: can score through the local server,
+  titled "(dev)"), the Chrome store build (`AUTHENTIC_FLAVOR=share`, `npm run package`), the Firefox build
+  (`AUTHENTIC_BROWSER=firefox`, `npm run package:firefox`) and the Edge build (`AUTHENTIC_BROWSER=edge`,
+  `npm run package:edge`). The store builds run the in-browser engine only, under the store name "Authentic: Detect
+  AI Text", with no local-server code or 127.0.0.1 access. `extension/test/build.test.ts` checks this. Every
+  browser gets the same features; describe them as one extension with a download for each browser.
 - **Versions.** A release bumps the version in `manifest.json`, `package.json` and `package-lock.json` together
   (a test checks they match).
-- **Stores.** Never upload to the Chrome Web Store or addons.mozilla.org, and never publish weights: the
+- **Stores.** Never upload to the Chrome Web Store, addons.mozilla.org or Edge Add-ons, and never publish weights: the
   maintainer does both. Store listing text and assets are in `extension/store/`.
 - **Privacy.** The extension sends no text anywhere and keeps only counts (`src/shared/activity.ts`). Don't add
   network calls, analytics or remote code. Stores forbid remote code, so `model.wasm` ships inside the package.

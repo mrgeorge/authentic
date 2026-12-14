@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The Firefox build's downloaded weights (src/engine/weights.ts): the pinned URL, and the cache that keeps a file only
+// The Firefox and Edge builds' downloaded weights (src/engine/weights.ts): the pinned URL, and the cache that keeps a file only
 // once its size and SHA-256 match.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -318,7 +318,7 @@ describe("VerifiedCache", () => {
 describe("download wording", () => {
   it("says the first load downloads about 1.1 GB once, then loads from the cache", () => {
     expect(loadingTitle(0.42, true)).toBe(
-      "Downloading the model: 42%. Only the first load downloads it (about 1.1 GB); after that it loads from Chrome's cache.",
+      "Downloading the model: 42%. Only the first load downloads it (about 1.1 GB); after that it loads from the browser's cache.",
     );
     expect(loadingTitle(0.42)).toMatch(/^Loading the model onto your GPU: 42%/);
   });

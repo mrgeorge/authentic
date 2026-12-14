@@ -59,13 +59,13 @@ export function badgeLabel(r: ScoreResult): string {
 
 /** A waiting chip while the in-browser model loads (progress 0-1). */
 export const LOADING_LABEL = "Loading model";
-/** The chip while the first load downloads the model (the Firefox build, src/engine/weights.ts). */
+/** The chip while the first load downloads the model (the Firefox and Edge builds, src/engine/weights.ts). */
 export const DOWNLOADING_LABEL = "Downloading model";
 /** About how much the first load downloads: the weights in src/engine/webgpu-weights.json (a test checks it). */
 export const DOWNLOAD_SIZE = "1.1 GB";
 export function loadingTitle(progress: number, download = false): string {
   if (download) {
-    return `Downloading the model: ${Math.floor(progress * 100)}%. Only the first load downloads it (about ${DOWNLOAD_SIZE}); after that it loads from ${BROWSER}'s cache.`;
+    return `Downloading the model: ${Math.floor(progress * 100)}%. Only the first load downloads it (about ${DOWNLOAD_SIZE}); after that it loads from the browser's cache.`;
   }
   return `Loading the model onto your GPU: ${Math.floor(progress * 100)}%. It loads once, then stays loaded while the browser is open.`;
 }
@@ -73,7 +73,7 @@ export function loadingTitle(progress: number, download = false): string {
 /** The popup's line while the first load downloads the model: how much of it has come. */
 export function downloadText(done: number, total: number): string {
   const mb = (n: number) => Math.round(n / 1e6).toLocaleString("en");
-  return `Downloading the model from huggingface.co: ${mb(done)} of ${mb(total)} MB. Only the first load downloads it; after that it loads from ${BROWSER}'s cache.`;
+  return `Downloading the model from huggingface.co: ${mb(done)} of ${mb(total)} MB. Only the first load downloads it; after that it loads from the browser's cache.`;
 }
 
 const DOWNLOAD_FAILED = "the model's download from huggingface.co failed";
@@ -210,9 +210,6 @@ export function percentages(mix: Record<SpanClass, number>): Record<SpanClass, n
   return Object.fromEntries(keys.map((k, i) => [k, out[i]])) as Record<SpanClass, number>;
 }
 
-/** The browser's name, for wording that tells people what it will ask or allow. */
-export const BROWSER = __FIREFOX__ ? "Firefox" : "Chrome";
-
 /** Why the in-browser model can't run on this computer. These don't change until the browser restarts, so the engine
  * doesn't retry them, and the badge doesn't promise a retry. */
 export const UNSUPPORTED = {
@@ -225,8 +222,9 @@ export function unsupported(error: string | undefined): boolean {
   return Object.values(UNSUPPORTED).some((m) => m === error);
 }
 
-/** The popup's line when the in-browser model fails to start: the reason, then what the model needs. On Linux,
- * Chrome is still turning WebGPU on one kind of GPU at a time, so say where to check; Firefox has it off there
+/** The popup's line when the in-browser model fails to start: the reason, then what the model needs. The wording
+ * names no browser, so one text serves every build. On Linux, Chromium browsers (Chrome, Edge) are still turning
+ * WebGPU on one kind of GPU at a time, so say where to check; Firefox has it off there
  * (ChromeOS and Android report "Linux" too, and are left out). */
 export function engineFailure(error: string | undefined, userAgent: string): string {
   const reason = error ? `${error[0].toUpperCase()}${error.slice(1)}.` : "The model didn't start.";
@@ -235,12 +233,12 @@ export function engineFailure(error: string | undefined, userAgent: string): str
   const needs =
     error === UNSUPPORTED.noF16
       ? "The model needs it."
-      : `The model needs ${BROWSER} with WebGPU and a GPU that supports 16-bit floats in WebGPU.`;
+      : "The model needs a browser with WebGPU and a GPU that supports 16-bit floats in WebGPU.";
   const linux = /Linux/.test(userAgent) && !/CrOS|Android/.test(userAgent);
   const where = !linux
     ? ""
     : __FIREFOX__
-      ? " On Linux, Firefox doesn't turn WebGPU on yet."
-      : " On Linux, Chrome is still turning WebGPU on GPU by GPU: chrome://gpu shows whether yours has it.";
+      ? " On Linux, this browser doesn't turn WebGPU on yet."
+      : " On Linux, WebGPU is still being turned on GPU by GPU: chrome://gpu (edge://gpu in Edge) shows whether yours has it.";
   return `${reason} ${needs}${where}`;
 }
