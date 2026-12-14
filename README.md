@@ -30,8 +30,8 @@ read that way. The model runs on your own GPU, so nothing you read leaves your c
 - **An early signal while you read.** The frustrating moment is realizing, a few paragraphs in, that a post or a
   doc wasn't written by the person you thought. Authentic labels it as it scrolls into view, so you know before
   you start.
-- **Local, so it can run on everything.** Scoring every post and page you read through a cloud API would be a
-  privacy problem and would cost money. Here the model runs in the browser on your GPU (WebGPU): no server, no
+- **Local, so it can run on everything.** Scoring every post and page you read through a cloud API poses
+  privacy concerns and requires extra resources. Here the model runs in the browser on your GPU (WebGPU): no server, no
   account, no telemetry, and no cost per page.
 - **A fine-tuned LLM, for the best accuracy a laptop can run.** Heuristics such as em dashes or "it's not X, it's Y"
   are easy to fool and flag plenty of humans. Authentic fine-tunes a 2-billion-parameter language model
@@ -39,22 +39,21 @@ read that way. The model runs on your own GPU, so nothing you read leaves your c
   Pro. It gives a calibrated verdict, an estimate of how much of the text AI wrote, and the passages that read as
   AI.
 
-## How well it works
+## Benchmarking
 
-Share of AI texts caught when 1% of human texts are flagged (TPR at 1% FPR), full-precision model:
+Share of AI texts caught when 1% of human texts are flagged (True Positive Rate at 1% False Positive Rate), full-precision model:
 
 | Test set | Full text | First 100 words |
 |---|---|---|
-| Work documents by Claude Opus and Sonnet 5.5 (420 human documents) | 95.2% | 85.9% |
-| LinkedIn posts by 25 held-out authors (300 human posts) | 87.0% | 85.9% |
+| Work documents by Claude Opus and Sonnet 5.5 (based on 420 human documents) | 95.2% | 85.9% |
+| LinkedIn posts by 25 held-out authors (based on 300 human posts) | 87.0% | 85.9% |
 | Of which: human drafts that AI polished | | 42.5–53.8% |
 
-It flags 0.70% of 50,000 human web documents written before ChatGPT. Its weak spots are lightly polished human
+It flags 0.70% of 50,000 human web documents written before ChatGPT (false positives). Its weak spots are missing lightly polished human
 drafts, text that AI edited many times over, and short text (there is no verdict under 75 words). The
 [model card](docs/model-card.md) has the full results, the limitations and the intended use.
 
-**A label is a signal to read more closely, not proof of how a text was written. Don't use it to judge people's
-writing.**
+**The model's output is a signal to help with allocating your attention, not proof of how a text was written.**
 
 ## Where to look
 
