@@ -76,7 +76,14 @@ def test_linkedin_author_split(tmp_path, monkeypatch):
     for a in range(8):
         for i in range(20):
             words = " ".join(f"w{a}x{i}y{j}" for j in range(80 if i < 15 else 55))
-            rows.append({"name": f"author {a}", "content": words, "time_spent": "1 year ago", "media_type": "post"})
+            rows.append(
+                {
+                    "name": f"author {a}",
+                    "content": words,
+                    "time_spent": "1 year ago",
+                    "media_type": "post",
+                }
+            )
     csv = tmp_path / "posts.csv"
     pd.DataFrame(rows).to_csv(csv, index=False)
     monkeypatch.setattr(workdocs, "LINKEDIN_CSV", csv)

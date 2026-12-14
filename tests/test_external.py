@@ -10,7 +10,7 @@ HUMAN = " ".join(f"word{i}" for i in range(60))
 def test_cut_removes_exactly_the_repeated_prompt():
     prompt = " ".join(HUMAN.split()[:30])
     ai = f"{prompt} and then the model wrote this."
-    originals = {tuple(X.words(HUMAN)[:X.KEY_WORDS]): [(X.words(HUMAN), "g")]}
+    originals = {tuple(X.words(HUMAN)[: X.KEY_WORDS]): [(X.words(HUMAN), "g")]}
     k, group = X.repeated_prompt(ai, originals)
     assert (k, group) == (30, "g")
     assert X.cut(ai, k) == "and then the model wrote this."

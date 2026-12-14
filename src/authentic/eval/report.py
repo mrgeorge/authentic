@@ -538,7 +538,9 @@ threshold applied to pre-ChatGPT web pages (the target is 1.0). `wild_2026` and 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--out", type=Path, default=Path("runs/reports/baselines.md"))
-    p.add_argument("--findings", type=Path, help="a hand-written summary to put at the top")
+    p.add_argument(
+        "--findings", type=Path, help="a hand-written summary to put at the top"
+    )
     args = p.parse_args()
     build(args.out, args.findings)
     print(f"wrote {args.out}")

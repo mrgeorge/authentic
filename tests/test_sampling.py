@@ -75,7 +75,9 @@ def test_default_draws_replay_earlier_runs():
         assert (s.draw(a, 8) == _old_by_kind_draw(s, b, 8)).all()
 
 
-@pytest.mark.parametrize("make", [lambda r: ByLabel(r, replace=False), lambda r: ByKind(r, replace=False)])
+@pytest.mark.parametrize(
+    "make", [lambda r: ByLabel(r, replace=False), lambda r: ByKind(r, replace=False)]
+)
 def test_without_replacement_uses_every_row_before_repeating(make):
     rows = _rows()
     s = make(rows)
@@ -83,7 +85,11 @@ def test_without_replacement_uses_every_row_before_repeating(make):
     seen = {}
     for _ in range(400):
         for i in s.draw(rng, 8):
-            pool = (rows.label[i],) if isinstance(s, ByLabel) else (rows.label[i], rows.kind[i])
+            pool = (
+                (rows.label[i],)
+                if isinstance(s, ByLabel)
+                else (rows.label[i], rows.kind[i])
+            )
             seen.setdefault(pool, []).append(int(i))
     for pool, got in seen.items():
         size = len(set(got))
