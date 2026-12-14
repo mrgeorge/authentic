@@ -1,0 +1,21 @@
+name: Bug
+description: Something in the extension or the code doesn't work
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Screenshots and console errors help.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The site, or the command you ran.
+  - type: input
+    id: version
+    attributes:
+      label: Browser, OS, GPU and extension version
+      placeholder: Firefox 147 on macOS 26 (M4), Authentic 0.3.18

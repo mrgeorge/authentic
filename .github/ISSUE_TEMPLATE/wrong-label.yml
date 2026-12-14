@@ -1,0 +1,42 @@
+name: Wrong label
+description: The extension or the model labeled a text wrongly (a human text as AI, or an AI text as human)
+labels: ["wrong label"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks: wrong labels are the most useful reports. Please share only text that is public or that you have the
+        right to share, and don't post anyone's private messages.
+  - type: input
+    id: url
+    attributes:
+      label: Page
+      description: The URL of the post or page, if it is public.
+  - type: dropdown
+    id: label
+    attributes:
+      label: The label you saw
+      options:
+        - Reads as AI
+        - Unclear
+        - Reads as human
+        - Too short to tell
+    validations:
+      required: true
+  - type: textarea
+    id: truth
+    attributes:
+      label: How the text was written
+      description: What you know, and how you know it (for example, you wrote it yourself, or it predates ChatGPT).
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: The text
+      description: Paste it if the page isn't public or may change.
+  - type: input
+    id: version
+    attributes:
+      label: Browser and extension version
+      placeholder: Chrome 144, Authentic 0.3.18
