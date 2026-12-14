@@ -2,9 +2,18 @@
 
 > Written with Claude Code.
 
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg)
+or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live). It is
+one extension with a download for each browser; this page is about building and running it yourself.
+
+It needs WebGPU and a GPU that supports 16-bit floats in WebGPU (Macs with Apple silicon, most recent Windows and
+ChromeOS machines), with about 1 GB of GPU memory. In Chrome that means version 120 or later. Firefox turns WebGPU on
+by default from version 141 on Windows and 145 on Apple silicon Macs ("Firefox", below). The Chrome package is
+about 1 GB with the model inside; the Firefox one downloads the model (about 1.1 GB) on first use.
+
 As you scroll, each post, article or doc section on screen gets a small badge ("Reads as AI-generated",
 "Reads as part AI, part human", "Reads as human-written") with a signal-strength cue. Click a badge to see
-span highlights and a card with the colour key. The published build runs the model inside the extension on your
+span highlights and a card with the color key. The published build runs the model inside the extension on your
 GPU (WebGPU). For development, the extension can also score through the `/score` server on your own machine. Either
 way, text goes nowhere else.
 
@@ -46,7 +55,7 @@ You need Node 22+ (`brew install node`) and the repo's Python env (`uv`).
    cd extension && npm run fixtures
    ```
 
-   Open <http://127.0.0.1:8790/>. Labelling is **off by default** on sites without an adapter, so open the
+   Open <http://127.0.0.1:8790/>. Labeling is **off by default** on sites without an adapter, so open the
    extension's popup and switch it on for `127.0.0.1`. Then open the two feeds, the Notion-like doc and the article.
 
 5. **Try it on real sites.** These are on by default (`src/shared/sites.json`), and each can be switched off in
@@ -69,7 +78,7 @@ You need Node 22+ (`brew install node`) and the repo's Python env (`uv`).
    each scored as it scrolls near and rescanned when scrolling stops. Teaser cards and link lists are left out.
 
    An article over 500 words, anywhere, is scored in **sections** of about 350 words (about one model window),
-   broken at paragraphs and headings, so the part on screen is labelled in seconds rather than after the whole
+   broken at paragraphs and headings, so the part on screen is labeled in seconds rather than after the whole
    text. A live blog (nytimes.com/live) is read post by post, reporter updates included, each post in sections
    when long; a post under 75 words gets a muted "Too short to tell" badge, so it reads as skipped on purpose.
 
@@ -197,7 +206,7 @@ in `store/captures/` with the real model on the GPU, and `node e2e/store-slides.
 headlines into the store's screenshots in `store/screenshots/` (the Chrome Web Store takes five; `6-doc.png` is a
 spare). Mozilla's store gets the same slides, so none of them names a browser.
 `node e2e/store-activity.mjs` (any build, no GPU) captures the activity view over a made-up week, which the slide
-and the video mark as example data. `node e2e/store-video.mjs` (GPU and ffmpeg) records the extension labelling
+and the video mark as example data. `node e2e/store-video.mjs` (GPU and ffmpeg) records the extension labeling
 `fixtures/store-video-feed.html` (parody posts full of AI tells) and the doc page live, and makes the store's promo
 video, `store/video/authentic-demo.mp4`, for YouTube.
 
@@ -306,8 +315,8 @@ uncommitted changes, so build the package from the same commit.
   hollow dot mean a weak signal. Chips follow the page's own light
   or dark background, not the OS setting. Units under 75 words are never sent: they get a muted "Too short to tell"
   chip in a post's header, and on live-blog posts, but nothing on X and Threads (nearly every post there is
-  short) or in articles and passages. While a unit is being scored it shows a pulsing grey dot ("Reading…").
-  A hollow grey dot ("Scorer offline") means the scorer isn't reachable; the toolbar icon then shows "off", and
+  short) or in articles and passages. While a unit is being scored it shows a pulsing gray dot ("Reading…").
+  A hollow gray dot ("Scorer offline") means the scorer isn't reachable; the toolbar icon then shows "off", and
   the unit is retried after a few seconds.
 - **The card** (click a badge) separates what the top level merges: "Reads as AI-generated" or "Reads as part
   AI, part human". It also shows the signal strength (how far the score is past the band it crossed, with a
@@ -315,7 +324,7 @@ uncommitted changes, so build the package from the same commit.
   with the score pinned on it. An ⓘ beside it explains the calibration: the length bucket and what each range
   promises on validation texts. Below that is a bar showing what share of the words reads as AI-generated,
   AI-assisted or human, with its own ⓘ saying the passages carry more uncertainty than the label. Under "Reads as
-  human" it adds that AI text from other tools is missed more often. The bar doubles as the colour key for the
+  human" it adds that AI text from other tools is missed more often. The bar doubles as the color key for the
   highlights.
 - **Highlights** appear when you click a badge, or all the time with "Always show highlights" (in the popup or
   the options page). Purple marks text that reads as AI-generated and amber marks AI-assisted (edited or
@@ -381,7 +390,7 @@ parity texts and any extra texts you pass through the engine directly, and write
 `tools/mlc/score_texts.py` scores the same texts natively and compares the two.
 
 - `npm test`: 35 unit tests (vitest + jsdom) covering the adapters on the fixtures, text extraction,
-  offset-to-Range mapping (including a randomised check), the scheduler and the wording guardrails.
+  offset-to-Range mapping (including a randomized check), the scheduler and the wording guardrails.
 - `npm run e2e`: builds, then loads `dist/` into headless Chromium (Playwright; run
   `npx playwright install chromium` once). It drives the fixtures against a stub server on port 8798, through
   a proxy that records every batch. 31 checks, with screenshots in `e2e/out/`.

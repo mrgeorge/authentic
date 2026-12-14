@@ -24,8 +24,10 @@ announcements and design docs. It gives:
 - an **involvement score** from 0 to 1 (how much of the text AI wrote or edited);
 - **token spans** in three classes (human, AI-assisted, AI-generated), to show which passages read as AI.
 
-It is the model inside the [Authentic Chrome extension](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg),
-where a 4-bit build runs on the user's GPU with WebGPU and nothing leaves the device.
+It is the model inside the Authentic browser extension, for
+[Chrome](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) and
+[Firefox](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live), where a 4-bit
+build runs on the user's GPU with WebGPU and nothing leaves the device.
 
 **A verdict is a signal to read more closely, not proof of how a text was written.** See "Intended use" below.
 
@@ -57,7 +59,8 @@ In the code repository this run is called **v1-j**.
 | `architecture.png` | the figure above |
 
 The base model, [Qwen3.5-2B-Base](https://huggingface.co/Qwen/Qwen3.5-2B-Base), is downloaded from its own
-repository at load time. The 4-bit WebGPU build is not published here; it ships inside the Chrome extension.
+repository at load time. The extension's 4-bit WebGPU build (weights and tokenizer) is published separately as
+[mattneligeorge/authentic-v1-webgpu](https://huggingface.co/mattneligeorge/authentic-v1-webgpu).
 
 ## How to use it
 
@@ -80,8 +83,10 @@ curl -s http://127.0.0.1:8787/score -H 'content-type: application/json' \
 Each result has a `verdict` (`ai`, `mixed`, `unsure`, `human` or `not_enough_signal`), `p_ai`, `involvement`,
 and `spans` with character offsets and a class.
 
-Or install the Chrome extension, which needs no setup: Chrome 120 or later with WebGPU, a GPU with 16-bit float
-support in WebGPU, and about 1 GB of GPU memory. On Linux, Chrome is still enabling WebGPU one GPU family at a time.
+Or install the browser extension, which needs no setup: a browser with WebGPU (Chrome 120 or later, or Firefox
+with WebGPU on), a GPU with 16-bit float support in WebGPU, and about 1 GB of GPU memory. On Linux, browsers are
+still enabling WebGPU one GPU family at a time. The
+[extension's README](https://github.com/mrgeorge/authentic/blob/main/extension/README.md) has the details.
 
 ## Results
 
@@ -161,18 +166,8 @@ Metal). The surprisal channel makes it about twice as slow as a model without on
 
 ### Reproducing the evaluation
 
-With the code repository set up and the test sets' sources downloaded:
-
-```bash
-uv run python -m authentic.eval.testsets                                  # build the test sets into data/eval/
-uv run python -m authentic.eval.run --detectors authentic-v1-j authentic-v1-j-win   # score them (cached)
-for n in 75 100 150; do uv run python -m authentic.eval.val100 v1-j $n; done   # validation, cut short
-uv run python -m authentic.eval.run --detectors authentic-v1-j-win --testsets trainset   # validation, full
-uv run python -m authentic.model.fit_calibration --run v1-j               # fit and check the bands
-uv run python -m authentic.eval.newsets --run v1-j                        # false positives, rewriting, editing
-```
-
-`authentic.eval.spans` gives the span metrics, and `tools/mlc/` builds and checks the browser version.
+The code repository's [docs/reproducing.md](https://github.com/mrgeorge/authentic/blob/main/docs/reproducing.md)
+has every step, from building the data to scoring the test sets and the browser build.
 
 ## Limitations
 
@@ -191,7 +186,7 @@ uv run python -m authentic.eval.newsets --run v1-j                        # fals
 
 ## Intended use
 
-- **For:** a reader's own judgement about what they are reading, and research on AI-text detection.
+- **For:** a reader's own judgment about what they are reading, and research on AI-text detection.
 - **Not for:** decisions about people, such as discipline, grading, hiring, moderation or accusations. A score on
   someone's writing is not evidence that they used AI.
 
@@ -211,7 +206,7 @@ The texts are not redistributed. The code repository has the recipe to rebuild t
 ## License
 
 - **These weights:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), for non-commercial use,
-  because part of the training text carries that licence and other parts are for research use only.
+  because part of the training text carries that license and other parts are for research use only.
 - **The base model**, Qwen3.5-2B-Base, is Apache 2.0, and its parts of any merged build stay under it.
 - **The code** is Apache 2.0.
 
