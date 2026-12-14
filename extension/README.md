@@ -4,8 +4,8 @@
 
 Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live)
 or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live).
-Microsoft Edge has its own build for Edge Add-ons (not yet submitted); until it is listed, Edge can install the Chrome
-Web Store one. It is one extension with a download for each browser; this page is about building and running it
+Microsoft Edge has its own build for Edge Add-ons, not listed for now (`store/edge/listing.md` says why); Edge
+installs the Chrome Web Store one. It is one extension with a download for each browser; this page is about building and running it
 yourself.
 
 It needs WebGPU and a GPU that supports 16-bit floats in WebGPU (Macs with Apple silicon, most recent Windows and

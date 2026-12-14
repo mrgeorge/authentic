@@ -2,6 +2,16 @@
 
 > Written with Claude Code.
 
+**On hold (14 December 2026).** The extension isn't listed on Edge Add-ons for now. Enrolling an Individual account
+in Partner Center asks for a contact street address, and Microsoft's Edge team has said it knows no way for an
+Individual account to hide the contact information on its developer profile
+([MicrosoftEdge-Extensions#910](https://github.com/microsoft/MicrosoftEdge-Extensions/issues/910),
+[#980](https://github.com/microsoft/MicrosoftEdge-Extensions/issues/980)). The maintainer won't publish a home address,
+so Edge users install the Chrome Web Store version (Edge's "Allow extensions from other stores"). The privacy
+policy's Edge paragraph below was taken back out of the site for the same reason. A listing could go ahead with a
+non-residential address, if Microsoft accepts one
+([#719](https://github.com/microsoft/MicrosoftEdge-Extensions/issues/719)), or a company account.
+
 The text for the extension's page on Microsoft Edge Add-ons, field by field, entered in Microsoft Partner Center.
 The name and the summary are the store builds' (`build.mjs`); the rest follows the Firefox listing
 (`store/firefox/listing.md`), which in turn follows the repository's README and `store/NOTICE.md`. Publishing on Edge
