@@ -83,9 +83,9 @@ curl -s http://127.0.0.1:8787/score -H 'content-type: application/json' \
 Each result has a `verdict` (`ai`, `mixed`, `unsure`, `human` or `not_enough_signal`), `p_ai`, `involvement`,
 and `spans` with character offsets and a class.
 
-Or install the browser extension, which needs no setup: a browser with WebGPU (Chrome 120 or later, or Firefox
-with WebGPU on), a GPU with 16-bit float support in WebGPU, and about 1 GB of GPU memory. On Linux, browsers are
-still enabling WebGPU one GPU family at a time. The
+Or install the browser extension, which needs no setup: a browser with WebGPU (Chrome or Edge 120 or later, or
+Firefox with WebGPU on), a GPU with 16-bit float support in WebGPU, and about 1 GB of GPU memory. On Linux, browsers
+are still enabling WebGPU one GPU family at a time. The
 [extension's README](https://github.com/mrgeorge/authentic/blob/main/extension/README.md) has the details.
 
 ## Results

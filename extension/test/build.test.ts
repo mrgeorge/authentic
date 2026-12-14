@@ -1,6 +1,7 @@
 // @vitest-environment node
-// The Firefox build (build.mjs, AUTHENTIC_BROWSER=firefox) with stand-in engine files: its manifest, and a package
-// without weights that downloads them from the pinned commit. The Chrome store build beside it keeps its own.
+// The Firefox and Edge builds (build.mjs, AUTHENTIC_BROWSER=firefox or edge) with stand-in engine files: their
+// manifests, and packages without weights that download them from the pinned commit. The Chrome store build beside
+// them keeps its own.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +14,12 @@ let tmp: string;
 const build = (env: Record<string, string>) =>
   execFileSync(process.execPath, ["build.mjs"], { cwd: root, env: { ...process.env, ...env }, encoding: "utf8", stdio: "pipe" });
 const manifest = (dir: string) => JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+/** What a file can show: an HTML page's text outside comments and tags, a script's strings outside comment lines
+ * (the bundles keep the source's comments, which do name browsers). */
+const shown = (file: string, text: string) =>
+  file.endsWith(".html")
+    ? text.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>/g, " ")
+    : [...text.replace(/^\s*\/\/.*$/gm, "").matchAll(/"[^"\n]*"|`[^`]*`/g)].map((m) => m[0]).join("\n");
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), "authentic-build-"));
@@ -21,8 +28,9 @@ beforeAll(() => {
   mkdirSync(join(tmp, "weights"));
   writeFileSync(join(tmp, "weights", "tensor-cache.json"), '{"records":[]}');
   const engine = { AUTHENTIC_TVMJS: join(tmp, "tvmjs.bundle.js"), AUTHENTIC_MLC_WASM: join(tmp, "model.wasm") };
-  // the Firefox build ignores AUTHENTIC_MLC_WEIGHTS, so a shell set up for both builds works for each
+  // the Firefox and Edge builds ignore AUTHENTIC_MLC_WEIGHTS, so a shell set up for every build works for each
   build({ ...engine, AUTHENTIC_MLC_WEIGHTS: join(tmp, "weights"), AUTHENTIC_BROWSER: "firefox", AUTHENTIC_DIST: join(tmp, "firefox") });
+  build({ ...engine, AUTHENTIC_MLC_WEIGHTS: join(tmp, "weights"), AUTHENTIC_BROWSER: "edge", AUTHENTIC_DIST: join(tmp, "edge") });
   build({ ...engine, AUTHENTIC_MLC_WEIGHTS: join(tmp, "weights"), AUTHENTIC_FLAVOR: "share", AUTHENTIC_DIST: join(tmp, "share") });
 }, 60_000);
 
@@ -41,19 +49,8 @@ describe("the Firefox build", () => {
     for (const k of ["host_permissions", "optional_host_permissions", "action", "minimum_chrome_version"]) expect(m[k]).toBeUndefined();
   });
 
-  it("carries the engine but no weights, and loads them from the pinned commit", () => {
-    const dir = join(tmp, "firefox");
-    expect(existsSync(join(dir, "engine", "weights"))).toBe(false);
-    expect(existsSync(join(dir, "engine", "model.wasm"))).toBe(true);
-    expect(readFileSync(join(dir, "engine", "tvmjs.bundle.js"), "utf8")).toContain("Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage)");
-    const bg = readFileSync(join(dir, "background.js"), "utf8");
-    expect(bg).toContain(pinned.commit);
-    expect(bg).toContain("https://huggingface.co/");
-    expect(bg).toContain(pinned.files["params_shard_0.bin"].sha256);
-    expect(readFileSync(join(dir, "content.js"), "utf8")).toContain("Downloading model");
-    const notice = readFileSync(join(dir, "NOTICE.md"), "utf8");
-    expect(notice).not.toContain("engine/weights/");
-    expect(notice).toContain(`https://huggingface.co/${pinned.repo} at commit ${pinned.commit}`);
+  it("lowers tvmjs's storage-buffer request to what the GPU offers", () => {
+    expect(readFileSync(join(tmp, "firefox", "engine", "tvmjs.bundle.js"), "utf8")).toContain("Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage)");
   });
 
   it("rebuilds from its own adapted tvmjs, so a package can be rebuilt and compared", () => {
@@ -63,6 +60,43 @@ describe("the Firefox build", () => {
     for (const f of ["engine/tvmjs.bundle.js", "background.js", "content.js", "popup.js", "options.js", "manifest.json", "NOTICE.md"]) {
       expect(readFileSync(join(again, f), "utf8")).toBe(readFileSync(join(dir, f), "utf8"));
     }
+  });
+});
+
+describe("the Edge build", () => {
+  it("is the Chrome store build's Manifest V3, with unlimited storage for the downloaded weights", () => {
+    const dir = join(tmp, "edge");
+    const m = manifest(dir);
+    expect(m.manifest_version).toBe(3);
+    expect(m.permissions).toEqual(["storage", "activeTab", "offscreen", "scripting", "unlimitedStorage"]);
+    expect(m.optional_host_permissions).toEqual(["https://*/*", "http://*/*"]);
+    expect(m.background).toEqual({ service_worker: "background.js" });
+    expect(existsSync(join(dir, "offscreen.html"))).toBe(true);
+    expect(m.browser_specific_settings).toBeUndefined();
+    // Edge's tvmjs is Chrome's, unchanged
+    expect(readFileSync(join(dir, "engine", "tvmjs.bundle.js"), "utf8")).toBe(readFileSync(join(tmp, "share", "engine", "tvmjs.bundle.js"), "utf8"));
+  });
+
+});
+
+// Firefox and Edge carry the engine but not the weights, which the offscreen document (Edge) or the background page
+// (Firefox) downloads from the pinned commit on first use.
+describe.each([
+  ["firefox", "background.js"],
+  ["edge", "offscreen.js"],
+])("the %s build", (flavor, engineHost) => {
+  it("carries the engine but no weights, and loads them from the pinned commit", () => {
+    const dir = join(tmp, flavor);
+    expect(existsSync(join(dir, "engine", "weights"))).toBe(false);
+    expect(existsSync(join(dir, "engine", "model.wasm"))).toBe(true);
+    const host = readFileSync(join(dir, engineHost), "utf8");
+    expect(host).toContain(pinned.commit);
+    expect(host).toContain("https://huggingface.co/");
+    expect(host).toContain(pinned.files["params_shard_0.bin"].sha256);
+    expect(readFileSync(join(dir, "content.js"), "utf8")).toContain("Downloading model");
+    const notice = readFileSync(join(dir, "NOTICE.md"), "utf8");
+    expect(notice).not.toContain("engine/weights/");
+    expect(notice).toContain(`https://huggingface.co/${pinned.repo} at commit ${pinned.commit}`);
   });
 });
 
@@ -77,9 +111,9 @@ describe("the Chrome store build", () => {
   });
 });
 
-// Both store builds run the in-browser engine only, under the store's name: no dev title, no local-server backend
+// The store builds run the in-browser engine only, under the store's name: no dev title, no local-server backend
 // or its 127.0.0.1 access, and no dev-only controls in the popup.
-describe.each(["share", "firefox"])("the %s store build", (flavor) => {
+describe.each(["share", "firefox", "edge"])("the %s store build", (flavor) => {
   it("has the store name and no local-server code", () => {
     const dir = join(tmp, flavor);
     const m = manifest(dir);
@@ -90,6 +124,16 @@ describe.each(["share", "firefox"])("the %s store build", (flavor) => {
       expect(text, f).not.toContain("127.0.0.1");
       expect(text, f).not.toContain("Local server");
       expect(text, f).not.toContain("<!-- dev");
+    }
+  });
+
+  // One text for every browser: the manifest and the wording name none (Microsoft's certification also refuses a
+  // ported extension that says Chrome), apart from the gpu pages a Linux user is pointed to
+  it("names no browser", () => {
+    const dir = join(tmp, flavor);
+    expect(JSON.stringify(manifest(dir))).not.toMatch(/Chrome|Firefox|Edge/);
+    for (const f of readdirSync(dir).filter((f) => /\.(js|html)$/.test(f))) {
+      expect(shown(f, readFileSync(join(dir, f), "utf8")).replace("(edge://gpu in Edge)", ""), f).not.toMatch(/\b(Chrome|Firefox|Edge)\b/);
     }
   });
 });

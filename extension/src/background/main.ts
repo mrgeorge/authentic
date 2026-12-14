@@ -95,20 +95,22 @@ function setOffline(off: boolean) {
 // ------------------------------------------------------------------------------------------ load progress
 
 // While the in-browser model loads, the toolbar button shows how far it has got, and the pages' waiting chips show a
-// bar (src/content/overlay.ts). Loading starts with the first text to score, or when the popup opens. In Firefox the
-// first load downloads the model first: the chips say so, and so does the button's tooltip.
+// bar (src/content/overlay.ts). Loading starts with the first text to score, or when the popup opens. In Firefox and
+// Edge the first load downloads the model first: the chips say so, and so does the button's tooltip.
 let loading: number | null = null;
 let downloading = false;
 let watching = false;
 
 const loadingMessage = (progress: number | null): ToContent =>
-  __FIREFOX__ && downloading ? { type: "loading", progress, download: true } : { type: "loading", progress };
+  __DOWNLOAD__ && downloading ? { type: "loading", progress, download: true } : { type: "loading", progress };
 
 function setLoading(progress: number | null, download = false) {
   const shown = progress === null ? null : Math.floor(progress * 100);
   if (shown === (loading === null ? null : Math.floor(loading * 100)) && download === downloading) return;
-  if (__FIREFOX__ && (download || downloading)) {
-    const title = download && progress !== null ? loadingTitle(progress, true) : (chrome.runtime.getManifest() as chrome.runtime.ManifestV2).browser_action?.default_title;
+  if (__DOWNLOAD__ && (download || downloading)) {
+    // back to the manifest's title: `action` in Edge's Manifest V3, `browser_action` in Firefox's V2
+    const m = chrome.runtime.getManifest() as { action?: { default_title?: string }; browser_action?: { default_title?: string } };
+    const title = download && progress !== null ? loadingTitle(progress, true) : (m.action ?? m.browser_action)?.default_title;
     action.setTitle({ title: title ?? "Authentic" })?.catch(() => {});
   }
   loading = progress;

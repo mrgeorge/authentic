@@ -182,7 +182,7 @@ export class Overlay {
   private layer: HTMLElement;
   private views = new Map<number, View>();
   private loading: number | null = null; // the in-browser model's load progress, while it loads
-  private downloading = false; // Firefox's first load: the model is downloading (src/engine/weights.ts)
+  private downloading = false; // Firefox's and Edge's first load: the model is downloading (src/engine/weights.ts)
   private frame = 0;
   private interval: ReturnType<typeof setInterval>;
   private onScroll = () => this.schedule();
@@ -254,11 +254,11 @@ export class Overlay {
   }
 
   /** The model's load progress (0-1), or null once it has loaded: waiting badges show it as a bar. `download`: the
-   * first load is downloading the model (Firefox), which the chip says instead of "Loading model". */
+   * first load is downloading the model (Firefox and Edge), which the chip says instead of "Loading model". */
   setLoading(progress: number | null, download = false) {
-    const relabel = __FIREFOX__ && download !== this.downloading;
+    const relabel = __DOWNLOAD__ && download !== this.downloading;
     this.loading = progress;
-    if (__FIREFOX__) this.downloading = download;
+    if (__DOWNLOAD__) this.downloading = download;
     for (const v of this.views.values()) {
       if (v.model.state !== "pending") continue;
       const fill = v.badge.querySelector<HTMLElement>(".load i");
@@ -327,7 +327,7 @@ export class Overlay {
       fill.style.width = `${Math.round(this.loading * 100)}%`;
       const bar = el("span", "load");
       bar.append(fill);
-      badge.append(el("span", "", __FIREFOX__ && this.downloading ? DOWNLOADING_LABEL : LOADING_LABEL), bar);
+      badge.append(el("span", "", __DOWNLOAD__ && this.downloading ? DOWNLOADING_LABEL : LOADING_LABEL), bar);
       badge.setAttribute("aria-label", badge.title);
       return;
     }
@@ -407,7 +407,7 @@ export class Overlay {
     head.append(el("span", "label", "Where it reads as AI"), info([SPANS_TIP], "About the highlights"));
     mix.append(head);
     if (!m.highlightsSupported) {
-      mix.append(el("p", "", "Highlights need a browser with the CSS Custom Highlight API (Chrome 105+, Firefox 140+)."));
+      mix.append(el("p", "", "Highlights need a browser with the CSS Custom Highlight API."));
     } else if (r.spans.length) {
       const shares = spanMix(m.text, r.spans);
       const pct = percentages(shares);

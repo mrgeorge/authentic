@@ -128,15 +128,15 @@ describe("engine failure", () => {
   const CROS = "Mozilla/5.0 (X11; CrOS x86_64 16181.61.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
   it("gives the reason as a sentence, then what the model needs", () => {
     expect(engineFailure(UNSUPPORTED.noGPU, MAC)).toBe(
-      "WebGPU found no usable GPU in this browser. The model needs Chrome with WebGPU and a GPU that supports 16-bit floats in WebGPU.",
+      "WebGPU found no usable GPU in this browser. The model needs a browser with WebGPU and a GPU that supports 16-bit floats in WebGPU.",
     );
     expect(engineFailure(UNSUPPORTED.noF16, MAC)).toBe(
       "This GPU doesn't support 16-bit floats in WebGPU (shader-f16). The model needs it.",
     );
     expect(engineFailure(undefined, MAC)).toMatch(/^The model didn't start\. The model needs/);
   });
-  it("points Linux users to chrome://gpu, and only them", () => {
-    expect(engineFailure(UNSUPPORTED.noGPU, LINUX)).toMatch(/On Linux.*chrome:\/\/gpu/);
+  it("points Linux users to chrome://gpu and edge://gpu, and only them", () => {
+    expect(engineFailure(UNSUPPORTED.noGPU, LINUX)).toMatch(/On Linux.*chrome:\/\/gpu \(edge:\/\/gpu in Edge\)/);
     expect(engineFailure(UNSUPPORTED.noGPU, MAC)).not.toMatch(/chrome:\/\/gpu/);
     expect(engineFailure(UNSUPPORTED.noGPU, CROS)).not.toMatch(/chrome:\/\/gpu/);
   });

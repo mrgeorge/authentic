@@ -25,7 +25,7 @@ Authentic: Detect AI Text
 
 ## Summary
 
-Labels posts and docs that read as AI-written. The model runs on your GPU in Firefox; text never leaves your browser.
+Labels posts and docs that read as AI-written. The model runs on your GPU, in your browser; text never leaves it.
 
 ## Description
 

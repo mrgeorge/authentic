@@ -17,7 +17,7 @@ import {
   type BackendChoice,
 } from "../shared/settings";
 import type { EngineStatus, Health } from "../shared/types";
-import { BROWSER, engineFailure } from "../shared/wording";
+import { engineFailure } from "../shared/wording";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -47,7 +47,7 @@ async function showHealth() {
   bar.hidden = engine?.state !== "loading";
   if (engine) bar.value = engine.progress;
   if (res.ok && engine && engine.state !== "ready") {
-    status.textContent = __FIREFOX__ && engine.download ? "downloading model" : "loading model";
+    status.textContent = __DOWNLOAD__ && engine.download ? "downloading model" : "loading model";
     status.className = "status";
     detail.textContent = engine.text;
     polling = setTimeout(showHealth, 500);
@@ -102,7 +102,7 @@ async function renderThisSite(tab: { host: string; tabId?: number } | null) {
       : box.checked
         ? `On for ${key} and its subdomains.`
         : asks
-          ? `Switching it on asks ${BROWSER} to let this extension read this site.`
+          ? "Switching it on asks your browser to let this extension read this site."
           : "";
 }
 

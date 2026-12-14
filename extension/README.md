@@ -3,13 +3,16 @@
 > Written with Claude Code.
 
 Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live)
-or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live). It is
-one extension with a download for each browser; this page is about building and running it yourself.
+or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live).
+Microsoft Edge has its own build for Edge Add-ons (not yet submitted); until it is listed, Edge can install the Chrome
+Web Store one. It is one extension with a download for each browser; this page is about building and running it
+yourself.
 
 It needs WebGPU and a GPU that supports 16-bit floats in WebGPU (Macs with Apple silicon, most recent Windows and
-ChromeOS machines), with about 1 GB of GPU memory. In Chrome that means version 120 or later. Firefox turns WebGPU on
-by default from version 141 on Windows and 145 on Apple silicon Macs ("Firefox", below). The Chrome package is
-about 1 GB with the model inside; the Firefox one downloads the model (about 1.1 GB) on first use.
+ChromeOS machines), with about 1 GB of GPU memory. In Chrome and Edge that means version 120 or later. Firefox turns
+WebGPU on by default from version 141 on Windows and 145 on Apple silicon Macs ("Firefox", below). The Chrome
+package is about 1 GB with the model inside; the Firefox and Edge ones download the model (about 1.1 GB) on first
+use.
 
 As you scroll, each post, article or doc section on screen gets a small badge ("Reads as AI-generated",
 "Reads as part AI, part human", "Reads as human-written") with a signal-strength cue. Click a badge to see
@@ -265,9 +268,9 @@ switched on from the popup, which asks Firefox for access to each.
   can stay loaded, and with it the model in GPU memory, until Firefox quits.
 - **The same code.** The build turns every `chrome.` in the source into Firefox's promise-based `browser.`,
   and `action` falls back to V2's `browserAction`. The manifest is rewritten from `manifest.json` (`toFirefox` in
-  `build.mjs`), with other sites under V2's `optional_permissions`. Wording that names the browser says Firefox
-  (`BROWSER` in `src/shared/wording.ts`). Firefox shows a permission prompt only if it is asked within the click's
-  own handler, before any `await`, so the popup and options page ask first.
+  `build.mjs`), with other sites under V2's `optional_permissions`. The wording is the same in every build: it says
+  "your browser", not a browser's name ("Microsoft Edge", below). Firefox shows a permission prompt only if it is
+  asked within the click's own handler, before any `await`, so the popup and options page ask first.
 - **Testing it.** `node e2e/firefox-engine.mjs` is `e2e/browser-engine.mjs` for Firefox: it loads `dist-firefox/`
   into an installed Firefox over Marionette (Playwright's Firefox can't load add-ons), allows it on 127.0.0.1 as
   the popup would, waits for badges on the
@@ -303,6 +306,41 @@ uncommitted changes, so build the package from the same commit.
   and why the downloaded weights are data.
 - `listing.md`: the listing's text, categories, screenshots (`store/screenshots/`) and privacy policy, for desktop
   Firefox only.
+
+## Microsoft Edge
+
+Edge is built on Chromium, so the Edge build is the Chrome store build ("Sharing it"), Manifest V3 with the engine in
+an offscreen document, with one difference:
+
+```bash
+cd extension && AUTHENTIC_BROWSER=edge AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run build
+```
+
+- **No weights in the package.** Edge Add-ons publishes no package limit, but its upload page is reported to fail
+  above about 35 MB, and the weights are 1.1 GB. So, as in Firefox, the first load downloads them from Hugging Face,
+  pinned and checked file by file ("Firefox", above: everything under **Weights from Hugging Face** holds here, with
+  the download running in the offscreen document). The manifest adds `unlimitedStorage` so Edge doesn't evict them.
+  `AUTHENTIC_MLC_WEIGHTS` is ignored. `__DOWNLOAD__` (`src/shared/flavor.d.ts`) marks the code for it.
+
+The wording needs no Edge version. Microsoft's certification refuses a ported extension that says Chrome, so the
+manifest's description and everything the extension shows say "your browser" or "the browser" in every build, not
+a browser's name. The one exception is the Linux hint for a missing WebGPU, which points to `chrome://gpu` and
+`edge://gpu` (Firefox's says WebGPU is off there). `test/build.test.ts` checks every store build for this.
+
+That builds `dist-edge/`. Load it at `edge://extensions` with **Developer mode** on and **Load unpacked**.
+`node e2e/share-smoke.mjs dist-edge` checks it without a GPU, and `--gpu` downloads the weights into a fresh
+profile, loads them and scores two posts. Both run in Playwright's Chromium, not Edge itself, which shares its
+extension and WebGPU code.
+
+### Submitting it to Microsoft
+
+```bash
+cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run package:edge
+```
+
+That builds `dist-edge/` and packs it as `release/authentic-edge-<version>.zip`, about 1.2 MB, the file to upload in
+Microsoft Partner Center. It warns if the zip is over 35 MB. `store/edge/listing.md` has the listing's fields, the
+certification notes and the privacy policy's Edge paragraph. Publishing on Edge Add-ons is free.
 
 ## What you'll see
 

@@ -59,7 +59,7 @@ drafts, text that AI edited many times over, and short text (there is no verdict
 
 | To… | See |
 |---|---|
-| Install the extension, or build and run it yourself (Chrome and Firefox) | [extension/README.md](extension/README.md) |
+| Install the extension, or build and run it yourself (Chrome, Firefox and Edge) | [extension/README.md](extension/README.md) |
 | Read about the model, its results and its limits | [docs/model-card.md](docs/model-card.md) |
 | Run the model as a local server (Apple silicon) | [docs/model-card.md](docs/model-card.md#how-to-use-it) |
 | Rebuild the training data | [docs/data.md](docs/data.md) |

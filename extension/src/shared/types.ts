@@ -89,7 +89,7 @@ export interface EngineStatus {
   model?: string; // once ready: the engine's model and version (EngineInfo)
   version?: string;
   modelUrl?: string;
-  download?: boolean; // the first load is downloading the weights (the Firefox build, src/engine/weights.ts)
+  download?: boolean; // the first load is downloading the weights (the Firefox and Edge builds, src/engine/weights.ts)
 }
 
 /** Background -> offscreen document (the in-browser engine). Replies: ScoreResponse | {error}, EngineStatus. */

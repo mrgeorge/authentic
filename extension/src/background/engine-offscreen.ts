@@ -1,5 +1,6 @@
-// Where the in-browser engine runs, in Chrome: an offscreen document (src/offscreen/main.ts), since a service
-// worker has no WebGPU. build.mjs swaps in ./engine-inline.ts for Firefox. Both export the same three functions.
+// Where the in-browser engine runs, in Chrome and Edge: an offscreen document (src/offscreen/main.ts), since a
+// service worker has no WebGPU. build.mjs swaps in ./engine-inline.ts for Firefox. Both export the same three
+// functions.
 
 import type { ToOffscreen } from "../shared/types";
 
