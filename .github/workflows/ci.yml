@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   python:
-    name: Python (ruff, format, pytest)
+    name: Python (ruff, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
