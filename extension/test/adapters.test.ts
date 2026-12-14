@@ -15,7 +15,7 @@ const texts = (doc: Document, adapter = pickAdapter(doc, "127.0.0.1")) =>
 describe("feed fixture (LinkedIn adapter)", () => {
   const doc = load("feed.html");
 
-  it("is recognised by DOM shape and by hostname", () => {
+  it("is recognized by DOM shape and by hostname", () => {
     expect(pickAdapter(doc, "127.0.0.1")).toBe(linkedin);
     expect(pickAdapter(new JSDOM("<p>empty</p>").window.document, "www.linkedin.com")).toBe(linkedin);
   });
@@ -410,7 +410,7 @@ describe("LinkedIn articles (/pulse/)", () => {
     expect(extract(units[0].els, units[0].skip).text.split(/\s+/)[0]).toBe("body");
   });
 
-  it("leaves a short article unlabelled", () => {
+  it("leaves a short article unlabeled", () => {
     expect(linkedin.find(dom(`<div class="reader-content-blocks-container">${para("short", 30)}</div>`))).toEqual([]);
   });
 });

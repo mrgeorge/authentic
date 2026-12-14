@@ -91,7 +91,7 @@ all six, in this order, with these captions:
 
 ## License
 
-Apache License 2.0 (the add-on's code). The description gives the model's licence.
+Apache License 2.0 (the add-on's code). The description gives the model's license.
 
 ## Privacy policy
 
@@ -120,5 +120,5 @@ The AMO policy:
 > no text and nothing else about you. Later runs load the model from the cache and download nothing.
 >
 > **On your computer.** Your settings (which sites it runs on, highlight options) and, if you leave it on, counts of
-> how many texts were labelled each way are kept in the add-on's storage in Firefox. They never leave your computer,
+> how many texts were labeled each way are kept in the add-on's storage in Firefox. They never leave your computer,
 > and removing the add-on deletes them, along with the cached model.

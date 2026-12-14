@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Authentic: ambient labelling (dev)",
+  "name": "Authentic: ambient labeling (dev)",
   "version": "0.3.18",
   "description": "Badges posts and docs as they scroll into view, scored on this computer: by the local server or in the browser.",
   "minimum_chrome_version": "120",

@@ -1,4 +1,4 @@
-// Captures for the Chrome Web Store screenshots (1280x800): the built extension (dist/, with the in-browser engine) labelling the
+// Captures for the Chrome Web Store screenshots (1280x800): the built extension (dist/, with the in-browser engine) labeling the
 // synthetic pages fixtures/store-feed.html and fixtures/store-doc.html with the real model, on this machine's GPU.
 // Every label in the pictures is the model's own verdict; nothing is staged.
 //
@@ -44,7 +44,7 @@ async function open(path, want) {
     const n = await badges(page, ":is(.ai, .mixed, .unsure, .human, .short)").count();
     const pending = await badges(page, ":not(:is(.ai, .mixed, .unsure, .human, .short))").count();
     if (n >= want && pending === 0) break;
-    if (Date.now() - t0 > 180_000) throw new Error(`${path}: ${n} labelled, ${pending} pending after 3 minutes`);
+    if (Date.now() - t0 > 180_000) throw new Error(`${path}: ${n} labeled, ${pending} pending after 3 minutes`);
     await sleep(500);
   }
   await sleep(500);

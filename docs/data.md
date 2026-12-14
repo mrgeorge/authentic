@@ -141,9 +141,9 @@ None of these are in v1's training data.
 - The external pool's generators are from 2021–2024, and share model families and genres with RAID and
   MultiSocial, so gains there are weaker evidence of generalization.
 
-## Licences
+## Licenses
 
-| Source | Licence |
+| Source | License |
 |---|---|
 | WildAI-monthly | CC BY-NC-SA 4.0 (non-commercial) |
 | Rust RFCs | MIT / Apache-2.0 |

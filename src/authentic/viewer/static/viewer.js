@@ -141,7 +141,7 @@ function highlight(text, spans, cls = "") {
   return out + esc(text.slice(at));
 }
 
-// Per-word heat: the colour of the likelier AI class, as strong as P(not human). Unscored words stay plain.
+// Per-word heat: the color of the likelier AI class, as strong as P(not human). Unscored words stay plain.
 function heat(text, words) {
   let out = "", at = 0;
   for (const [a, b, pa, pg] of words) {

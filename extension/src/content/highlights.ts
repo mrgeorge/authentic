@@ -10,7 +10,7 @@ export const HIGHLIGHT_NAME: Record<SpanClass, string> = {
   human: "authentic-human",
 };
 
-/** Swatch colours, shared with the colour key in the card. */
+/** Swatch colors, shared with the color key in the card. */
 export const HIGHLIGHT_STYLE: Record<SpanClass, string> = {
   ai_generated: "background-color: rgba(192, 38, 211, 0.24);",
   ai_assisted: "background-color: rgba(234, 160, 8, 0.30);",

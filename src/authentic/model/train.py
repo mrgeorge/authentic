@@ -20,7 +20,7 @@
     words. The token labels follow the crop. With `--crop-labels` (v1-f on) so do a splice's document label and
     involvement: a crop that keeps no inserted word is a human text, otherwise its involvement is the crop's
     AI-written share. Without it, both come from the whole row, so a quarter of splice crops are human-only
-    texts labelled AI (as in v1-e).
+    texts labeled AI (as in v1-e).
 - **Badge target** (`--badge-target mostly`, v1-i): the badge's P(AI) learns whether most of a text is
   AI-written. Texts at an AI share of words of 0.5 or more are AI, light edits under 0.2 are human, and the
   band between carries no document loss (`badge_targets`). Involvement and token targets are unchanged.

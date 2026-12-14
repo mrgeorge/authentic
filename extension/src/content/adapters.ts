@@ -1,6 +1,6 @@
 // Site adapters: split a page into units (a post, a doc section, an article body).
 //
-// Each adapter recognises its site by hostname or by DOM shape, so the synthetic fixture pages (served from
+// Each adapter recognizes its site by hostname or by DOM shape, so the synthetic fixture pages (served from
 // 127.0.0.1) exercise the same code as the real sites. Real markup changes often. Checked against the live
 // sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02. Reddit
 // (its "shreddit" markup) and Notion are untested on the live sites. Substack and Medium need no adapter of
@@ -486,7 +486,7 @@ const sumWords = (blocks: Block[]) => blocks.reduce((n, b) => n + b.words, 0);
 const LIVE_POST =
   '[data-testid="live-blog-post"], [data-testid="reporter-update"], [itemprop="liveBlogUpdate"], .live-blog-post';
 
-// Long texts are scored in sections, so the part on screen is labelled in seconds instead of after the whole
+// Long texts are scored in sections, so the part on screen is labeled in seconds instead of after the whole
 // text has been read. A section is about one model window (512 tokens, roughly 380 words): it ends at a
 // paragraph once it would pass SECTION_WORDS, or at a heading once it has SECTION_MIN words, and a shorter
 // tail joins the section before it. Texts up to SPLIT_ABOVE words stay whole.
@@ -697,7 +697,7 @@ export const article: Adapter = {
 
 export const ADAPTERS = [linkedin, x, threads, facebook, reddit, github, notion, article];
 
-/** The first adapter that recognises the page (the generic reader always does). */
+/** The first adapter that recognizes the page (the generic reader always does). */
 export function pickAdapter(doc: Document, hostname: string): Adapter {
   return ADAPTERS.find((a) => a.matches(doc, hostname)) ?? article;
 }

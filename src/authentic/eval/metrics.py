@@ -4,7 +4,7 @@ Convention: label 1 = AI, 0 = human; scores are "higher = more likely AI".
 
 The headline metric is TPR at a fixed FPR, with the threshold set on human texts. This matches how a
 detector is deployed (we choose the tolerable false-accusation rate first) and is the metric RAID and
-the Binoculars/Pangram papers report. AUROC is reported alongside but hides behaviour in the low-FPR tail.
+the Binoculars/Pangram papers report. AUROC is reported alongside but hides behavior in the low-FPR tail.
 """
 
 from __future__ import annotations

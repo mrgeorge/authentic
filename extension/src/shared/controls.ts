@@ -1,10 +1,10 @@
 // Controls shared by the popup and the options page (styles in controls.css): an on/off switch, and a small icon
-// for a site: its logo on a tile in its colour (src/shared/logos.ts), a monogram for LinkedIn and for sites added
+// for a site: its logo on a tile in its color (src/shared/logos.ts), a monogram for LinkedIn and for sites added
 // by hand.
 
 import { LOGOS } from "./logos";
 
-/** `full`: the logo is itself a square tile (Medium's), so it fills the tile, whose colour shows through it. */
+/** `full`: the logo is itself a square tile (Medium's), so it fills the tile, whose color shows through it. */
 const TILES: Record<string, { bg: string; fg?: string; glyph?: string; ring?: boolean; full?: boolean }> = {
   "facebook.com": { bg: "#0866ff" },
   "github.com": { bg: "#181717" },
@@ -17,7 +17,7 @@ const TILES: Record<string, { bg: string; fg?: string; glyph?: string; ring?: bo
   "x.com": { bg: "#000000" },
 };
 
-/** Muted colours for sites without their own: picked by the domain, so a site keeps its colour. */
+/** Muted colors for sites without their own: picked by the domain, so a site keeps its color. */
 const OTHER = ["#57606a", "#6e5494", "#2f6f8f", "#8a5a44", "#4d7c4f", "#8c4a6b"];
 
 const GLOBE =

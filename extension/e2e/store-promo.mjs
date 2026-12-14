@@ -2,9 +2,9 @@
 //   store/promo/small-440x280.png     the small tile, shown in search results and category pages
 //   store/promo/marquee-1400x560.png  the marquee, shown if the item is featured
 //   node e2e/store-promo.mjs          (no GPU or build needed)
-// Following the store's image guidance: the whole canvas filled with a saturated colour, the brand first, little
+// Following the store's image guidance: the whole canvas filled with a saturated color, the brand first, little
 // text, no screenshots, and still legible at half size. The post and card in the marquee are illustrations, not
-// screenshots: grey lines for text.
+// screenshots: gray lines for text.
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

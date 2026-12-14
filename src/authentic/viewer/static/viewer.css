@@ -1,4 +1,4 @@
-/* Colours from the extension (extension/src/content/overlay.ts and highlights.ts). */
+/* Colors from the extension (extension/src/content/overlay.ts and highlights.ts). */
 :root {
   --bg: #fff; --panel: #f6f8fa; --fg: #1f2328; --muted: #59636e; --border: rgba(31,35,40,.18);
   --ai: #c026d3; --ai-fg: #86198f; --human: #0d9488; --human-fg: #115e59; --idle: #7d8590;

@@ -4,7 +4,7 @@ import sites from "./sites.json";
 
 export const DEFAULT_PORT = 8787;
 export const MIN_WORDS = 75; // the server's rule; units under it are never sent
-/** Sites with an adapter: labelling is on by default there, off elsewhere until switched on in the popup (or
+/** Sites with an adapter: labeling is on by default there, off elsewhere until switched on in the popup (or
  * everywhere, with `allSites`). */
 /** A default site: its settings key and name, and its other domains (twitter.com for x.com), all one switch. In
  * alphabetical order by name, as the popup and the options page list them. */

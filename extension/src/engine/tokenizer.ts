@@ -1,6 +1,6 @@
 // The Qwen3.5 tokenizer (byte-level BPE) with character offsets, built from the model's tokenizer.json.
 // It implements exactly what that file configures: added tokens matched on the raw text first, an NFC normalizer,
-// one Split pre-tokenizer (behaviour Isolated), ByteLevel without its own regex, and BPE over string merges. test/engine.test.ts checks ids and
+// one Split pre-tokenizer (behavior Isolated), ByteLevel without its own regex, and BPE over string merges. test/engine.test.ts checks ids and
 // offsets against the Python `tokenizers` library on synthetic fixtures.
 //
 // Offsets are UTF-16 [start, end) into the text (JS string indices). A token that covers only some bytes of a
