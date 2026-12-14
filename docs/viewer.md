@@ -43,7 +43,7 @@ filters and example, so a view can be bookmarked.
 
   The human source of a polish or splice is shown under the texts.
 - **Each run:**
-  - the badge the server would give, in the extension's colours: the run's calibrated bands from
+  - the badge the server would give, in the extension's colors: the run's calibrated bands from
     `runs/models/<run>/calibration.json` where it has them, else its 1%-FPR threshold (stored in
     `authentic.server.thresholds`, or computed from its scores on the val humans);
   - P(AI) (temperature-scaled under bands, with the raw score), involvement, the length bucket and its edges, and

@@ -152,7 +152,9 @@ def _pool(tmp_path, monkeypatch, n=8):
     monkeypatch.setattr(backends, "LEDGER", tmp_path / "usage.jsonl")
     # No test-set overlap except for documents whose text says so.
     monkeypatch.setattr(
-        workdocs, "test_overlap", lambda texts: np.array([5 * ("OVERLAP" in t) for t in texts])
+        workdocs,
+        "test_overlap",
+        lambda texts: np.array([5 * ("OVERLAP" in t) for t in texts]),
     )
     humans = pd.DataFrame(
         {
@@ -238,10 +240,17 @@ def test_generate_train_pool_skips_test_overlap(tmp_path, monkeypatch):
     humans = _pool(tmp_path, monkeypatch, n=len(workdocs.TRAIN_GENERATORS) * 8)
     humans.loc[humans.index[::2], "text"] = "OVERLAP with a test document"
     humans.to_parquet(tmp_path / "humans.parquet")
-    fake = lambda prompt, model, **kw: {"raw": "Team, Q3 was up 5%.", "usage": {}, "tokens": 50}
+    fake = lambda prompt, model, **kw: {
+        "raw": "Team, Q3 was up 5%.",
+        "usage": {},
+        "tokens": 50,
+    }
     monkeypatch.setitem(workdocs.BACKENDS, "mlx", fake)
     workdocs.generate("gemma4-26b", pool="train")
-    rows = [json.loads(ln) for ln in (tmp_path / "gemma4-26b.jsonl").read_text().splitlines()]
+    rows = [
+        json.loads(ln)
+        for ln in (tmp_path / "gemma4-26b.jsonl").read_text().splitlines()
+    ]
     overlapping = set(humans.doc_id[humans.text.str.contains("OVERLAP")])
     assert rows and not {r["human_doc_id"] for r in rows} & overlapping
     assert all("style" in r for r in rows)

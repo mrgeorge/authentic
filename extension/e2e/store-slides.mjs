@@ -1,6 +1,6 @@
 // The store screenshots (1280x800, 24-bit PNG): each slide is a headline and a crop of a real capture. The Chrome Web
 // Store and addons.mozilla.org get the same slides, so none of them names a browser.
-//   store/captures/*.png    the extension labelling synthetic pages with the real model (e2e/store-screenshots.mjs)
+//   store/captures/*.png    the extension labeling synthetic pages with the real model (e2e/store-screenshots.mjs)
 //   store/screenshots/*.png the slides uploaded to the stores
 //   node e2e/store-slides.mjs   (no GPU or build needed)
 // Everything inside a crop is the extension's own UI and the model's own verdict, shown at 1:1 so it stays sharp.
@@ -19,7 +19,7 @@ const png = (p) => `data:image/png;base64,${readFileSync(join(root, p)).toString
 const cap = Object.fromEntries(["feed", "details", "doc", "popup", "activity"].map((n) => [n, png(`store/captures/${n}.png`)]));
 const icon = png("icons/icon-128.png");
 
-// Site logos (Simple Icons paths, as in the popup), drawn in one ink colour; LinkedIn keeps its monogram.
+// Site logos (Simple Icons paths, as in the popup), drawn in one ink color; LinkedIn keeps its monogram.
 const logoSrc = readFileSync(join(root, "src/shared/logos.ts"), "utf8");
 const path = (site) => logoSrc.match(new RegExp(`"${site.replace(".", "\\.")}": "([^"]+)"`))?.[1];
 const SITES = [["linkedin.com", "LinkedIn"], ["x.com", "X"], ["reddit.com", "Reddit"], ["facebook.com", "Facebook"],
@@ -88,7 +88,7 @@ const fade = (top, h = 120) =>
   `<div style="position:absolute;left:0;right:0;top:${top}px;height:${h}px;background:linear-gradient(rgba(246,244,239,0),var(--paper))"></div>`;
 
 const SLIDES = {
-  // The feed, labelled: the pitch in one picture.
+  // The feed, labeled: the pitch in one picture.
   "1-feed": `${brand}
     <div class="left" style="top:168px">
       <div class="eyebrow">AI detector for your feed</div>

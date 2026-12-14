@@ -8,7 +8,7 @@ Scores come from runs/scores/<testset>/<scores>.parquet (`authentic.eval.run`), 
 in-browser engine's raw outputs, <dir>/<testset>.jsonl (`e2e/check-engine.mjs raw`, P(AI) = max over windows).
 A row's bucket is chosen by its word count as the server does (`authentic.server.calibration`); rows under the
 smallest bucket get no verdict and are left out, as are cookie and consent banners (`boilerplate`), which the
-extension never reads. Percentages are of each set's labelled rows that get one.
+extension never reads. Percentages are of each set's labeled rows that get one.
 """
 
 from __future__ import annotations

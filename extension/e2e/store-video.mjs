@@ -1,5 +1,5 @@
 // The store's promo video (it takes a YouTube link): the built extension (dist/, with the in-browser engine)
-// labelling the synthetic pages fixtures/store-video-feed.html and fixtures/store-doc.html with the real model, live,
+// labeling the synthetic pages fixtures/store-video-feed.html and fixtures/store-doc.html with the real model, live,
 // on this machine's GPU, with "Always show highlights" on, framed with captions and title cards like the store screenshots (e2e/store-slides.mjs).
 //
 //   node e2e/store-video.mjs     (build first with AUTHENTIC_TVMJS, AUTHENTIC_MLC_WASM, AUTHENTIC_MLC_WEIGHTS; needs ffmpeg)
@@ -135,7 +135,7 @@ try {
   await sleep(2200);
   const flagged = badges(page, ":is(.ai, .mixed)").first();
   for (const t0 = Date.now(); !(await flagged.count()); await sleep(250))
-    if (Date.now() - t0 > 30_000) throw new Error("doc: no section labelled AI");
+    if (Date.now() - t0 > 30_000) throw new Error("doc: no section labeled AI");
   await pointTo(page, flagged);
   await page.locator("authentic-overlay .card:visible").waitFor();
   await sleep(3400);

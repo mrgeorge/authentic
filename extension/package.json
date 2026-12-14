@@ -3,7 +3,7 @@
   "version": "0.3.18",
   "private": true,
   "type": "module",
-  "description": "Ambient labelling: badges and span highlights, scored by the local authentic /score server or in the browser",
+  "description": "Ambient labeling: badges and span highlights, scored by the local authentic /score server or in the browser",
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",

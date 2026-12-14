@@ -150,7 +150,7 @@ await check("badges sit inline after the author's name, as chips in the page", a
 });
 await feed.screenshot({ path: join(out, "feed-badges.png") });
 const flagged = badges(feed, ":is(.ai, .mixed)").first();
-await check("clicking a badge draws span highlights and opens the card with a colour key", async () => {
+await check("clicking a badge draws span highlights and opens the card with a color key", async () => {
   await flagged.click();
   await feed.locator("authentic-overlay .card:visible").waitFor({ state: "visible" });
   const card = await feed.locator("authentic-overlay .card:visible").textContent();
@@ -279,7 +279,7 @@ await check("current feed markup: hovering the chip (the link's hover card) leav
 await check("current feed markup: the chip is centred on the name, and stays light on a light page in OS dark mode", async () => {
   const name = await feed26.locator(".x4f").first().boundingBox();
   const chip = await feed26.locator(".x4r > authentic-chip .badge").first().boundingBox();
-  assert.ok(Math.abs(chip.y + chip.height / 2 - (name.y + name.height / 2)) <= 1.5, "chip off the name's centre");
+  assert.ok(Math.abs(chip.y + chip.height / 2 - (name.y + name.height / 2)) <= 1.5, "chip off the name's center");
   await feed26.emulateMedia({ colorScheme: "dark" });
   await sleep(500);
   const bg = await feed26.locator(".x4r > authentic-chip .badge").first().evaluate((b) => getComputedStyle(b).backgroundColor);

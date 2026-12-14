@@ -24,17 +24,31 @@ def test_pick_edit_uses_the_documents_split_and_is_stable():
 
 def test_style_shares():
     c = Counter(styles.pick_style(f"d{i}")[0] for i in range(4000))
-    assert 0.5 < c["plain"] / 4000 < 0.7 and c["humanizer"] > c["persona_busy"] > c["persona_casual"] > 0
+    assert (
+        0.5 < c["plain"] / 4000 < 0.7
+        and c["humanizer"] > c["persona_busy"] > c["persona_casual"] > 0
+    )
 
 
 def test_train_prompt_for_polish_and_brief():
     h = SimpleNamespace(
-        doc_id="x1", workflow="polish", split="train", kind="work email", n_words=120, text="Original text."
+        doc_id="x1",
+        workflow="polish",
+        split="train",
+        kind="work email",
+        n_words=120,
+        text="Original text.",
     )
     prompt, meta = workdocs.train_prompt(h, None, np.random.default_rng(0))
     assert "Original text." in prompt and "work email" in prompt
     assert meta["edit_type"] in styles.EDIT_TYPES and meta["style"]
-    brief = {"audience": "the team", "topic": "Q3.", "key_points": ["up 5%"], "tone": "plain", "notes": "q3"}
+    brief = {
+        "audience": "the team",
+        "topic": "Q3.",
+        "key_points": ["up 5%"],
+        "tone": "plain",
+        "notes": "q3",
+    }
     h2 = SimpleNamespace(**{**h.__dict__, "workflow": "brief"})
     prompt2, meta2 = workdocs.train_prompt(h2, brief, np.random.default_rng(0))
     assert "Points to cover" in prompt2 and "edit_type" not in meta2
@@ -46,7 +60,9 @@ def test_clean_strips_chat_framing_but_keeps_content():
         "Best,\n[Your Name]\n\n---\n\nWould you like me to adjust the tone further?"
     )
     assert gates.clean(raw) == "Hi Sam,\n\nThe launch moved to May.\n\nBest,"
-    human_like = "Hi Sam,\n\nWe have two seats left.\n\nLet me know if you’re interested!"
+    human_like = (
+        "Hi Sam,\n\nWe have two seats left.\n\nLet me know if you’re interested!"
+    )
     assert gates.clean(human_like) == human_like
     notes = "The text.\n\n**Key changes:**\n- tightened"
     assert gates.clean(notes) == "The text."
@@ -61,10 +77,16 @@ def test_reasons():
     assert "copy" in gates.reasons(HUMAN + " extra", HUMAN, "notes")
     other = " ".join(f"other{i}" for i in range(100))
     assert gates.reasons(other, HUMAN, "brief") == []
-    assert gates.reasons(other + " " + other + " " + other + " " + other, HUMAN, "brief") == ["length"]
-    assert "refusal" in gates.reasons("I can't help with that request. " + other, HUMAN, "brief")
+    assert gates.reasons(
+        other + " " + other + " " + other + " " + other, HUMAN, "brief"
+    ) == ["length"]
+    assert "refusal" in gates.reasons(
+        "I can't help with that request. " + other, HUMAN, "brief"
+    )
     assert "placeholder" in gates.reasons(other + " [Company Name]", HUMAN, "brief")
-    assert "placeholder" not in gates.reasons(other + " [Company Name]", HUMAN + " [Company Name]", "polish")
+    assert "placeholder" not in gates.reasons(
+        other + " [Company Name]", HUMAN + " [Company Name]", "polish"
+    )
 
 
 def test_near_duplicates():

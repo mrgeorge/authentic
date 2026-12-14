@@ -54,7 +54,7 @@ export async function sha256Hex(data: BufferSource): Promise<string> {
 const message = (e: unknown) => String((e as Error)?.message ?? e);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** A failure that trying again won't fix (a missing file, a wrong checksum, the load cancelled). */
+/** A failure that trying again won't fix (a missing file, a wrong checksum, the load canceled). */
 class Fatal extends Error {}
 
 /** One file's download so far: its bytes, how many have come, and whether they came in more than one try. */
@@ -146,7 +146,7 @@ export class VerifiedCache {
     for (;;) {
       const before = part.have;
       try {
-        if (signal?.aborted) throw new Fatal(`${name}: the load was cancelled`);
+        if (signal?.aborted) throw new Fatal(`${name}: the load was canceled`);
         await this.fetchFrom(url, name, part, signal, onBytes, restart);
         got = await sha256Hex(part.bytes);
         if (got === want.sha256) break;

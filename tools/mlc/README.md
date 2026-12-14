@@ -2,8 +2,8 @@
 
 > Written with Claude Code.
 
-These tools compile a trained v1 run (Qwen3.5-2B-Base + LoRA + our three heads) with MLC-LLM, so it runs in Chrome
-on WebGPU with no local server. The heads are compiled into the model as a `score` function. One call takes a
+These tools compile a trained v1 run (Qwen3.5-2B-Base + LoRA + our three heads) with MLC-LLM, so it runs in the
+browser on WebGPU with no local server. The heads are compiled into the model as a `score` function. One call takes a
 sequence's embeddings and returns:
 - the doc logits `[1, 2]` (sigmoid gives p_ai and involvement);
 - the token-head logits `[1, n, 3]`.

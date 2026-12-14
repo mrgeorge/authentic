@@ -400,7 +400,7 @@ export class Overlay {
     if (caveat) parts.push(el("p", "", caveat));
     parts.push(el("p", "proof", NOT_PROOF));
 
-    // The mix: share of words per span class, which is also the colour key for the highlights.
+    // The mix: share of words per span class, which is also the color key for the highlights.
     const mix = el("div", "mix");
     const head = el("div", "row");
     head.style.marginTop = "0";
@@ -437,7 +437,7 @@ export class Overlay {
     card.replaceChildren(...parts);
   }
 
-  /** 0 to 1 in coloured ranges (human, unclear, AI), the range this score is in at full strength, and a pin with
+  /** 0 to 1 in colored ranges (human, unclear, AI), the range this score is in at full strength, and a pin with
    * the score over it. */
   private scale(s: NonNullable<ReturnType<typeof scoreScale>>): HTMLElement {
     const box = el("div", "scale");

@@ -2,7 +2,7 @@
 // The Firefox build (build.mjs, AUTHENTIC_BROWSER=firefox) with stand-in engine files: its manifest, and a package
 // without weights that downloads them from the pinned commit. The Chrome store build beside it keeps its own.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -75,6 +75,30 @@ describe("the Chrome store build", () => {
     expect(existsSync(join(dir, "engine", "weights", "tensor-cache.json"))).toBe(true);
     for (const f of ["background.js", "offscreen.js", "content.js"]) expect(readFileSync(join(dir, f), "utf8")).not.toContain("huggingface.co");
   });
+});
+
+// Both store builds run the in-browser engine only, under the store's name: no dev title, no local-server backend
+// or its 127.0.0.1 access, and no dev-only controls in the popup.
+describe.each(["share", "firefox"])("the %s store build", (flavor) => {
+  it("has the store name and no local-server code", () => {
+    const dir = join(tmp, flavor);
+    const m = manifest(dir);
+    expect(m.name).toBe("Authentic: Detect AI Text");
+    expect(JSON.stringify(m)).not.toContain("127.0.0.1");
+    for (const f of readdirSync(dir).filter((f) => /\.(js|html)$/.test(f))) {
+      const text = readFileSync(join(dir, f), "utf8");
+      expect(text, f).not.toContain("127.0.0.1");
+      expect(text, f).not.toContain("Local server");
+      expect(text, f).not.toContain("<!-- dev");
+    }
+  });
+});
+
+it("the version matches in manifest.json, package.json and package-lock.json", () => {
+  const read = (f: string) => JSON.parse(readFileSync(join(root, f), "utf8"));
+  const lock = read("package-lock.json");
+  const version = read("manifest.json").version;
+  expect([read("package.json").version, lock.version, lock.packages[""].version]).toEqual([version, version, version]);
 });
 
 // AMO's "Notes to reviewer" field keeps 3,000 characters and drops the rest. A browser may send each line break as
