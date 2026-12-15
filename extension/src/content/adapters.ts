@@ -3,7 +3,7 @@
 // Each adapter recognizes its site by hostname or by DOM shape, so the synthetic fixture pages (served from
 // 127.0.0.1) exercise the same code as the real sites. Real markup changes often. Checked against the live
 // sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02; Hacker News
-// and GitHub issue and pull request pages 2026-12-15. Reddit
+// and GitHub issue and pull request pages 2026-12-15; arXiv 2026-12-15. Reddit
 // (its "shreddit" markup) and Notion are untested on the live sites. Substack and Medium need no adapter of
 // their own: the generic article reader reads their posts.
 
@@ -14,7 +14,7 @@ export type Placement = "above-right" | "right-gutter";
 
 export interface UnitCandidate {
   kind: "linkedin-post" | "linkedin-comment" | "x-post" | "threads-post" | "facebook-post" | "reddit-post" | "github-comment" |
-    "hn-post" | "hn-comment" | "notion-section" | "article" | "passage";
+    "hn-post" | "hn-comment" | "arxiv-abstract" | "notion-section" | "article" | "passage";
   els: Element[]; // read in order and joined; els[0] identifies the unit across rescans
   skip?: SkipFn; // elements inside els to leave out of the text
   placement: Placement; // where a floating badge goes when there is no inline spot
@@ -427,6 +427,50 @@ export const hackernews: Adapter = {
   },
 };
 
+// ------------------------------------------------------------------------------------------------ arXiv
+//
+// Checked 2026-12-15. A listing page (/list/<category>/new) is a <dl id="articles"> per section (new, cross-lists,
+// replacements): each paper a <dt> (its number and the abs, pdf and html links) and a <dd> holding div.meta with
+// the title (.list-title), authors, comments, subjects and then the abstract, a bare <p class="mathjax">. Only
+// the abstract is read: the metadata lines are names and category codes. The badge ends the title, as it follows
+// the author's name on other sites. Without this adapter the generic passage reader ran entries together in
+// passages, so badges landed partway into abstracts or on the "Showing new listings" heading. /list/<cat>/recent
+// has the same entries without abstracts: nothing to read, so no badges. An abstract page (/abs/<id>) has
+// h1.title and blockquote.abstract. Both start with a label hidden by the stylesheet (span.descriptor: "Title:",
+// "Abstract:"), which is left out. Math typeset by MathJax reads as its rendered characters (the TeX source is a
+// <script>). Other arXiv pages (search, the HTML paper view, help) go to the generic reader.
+
+const ARXIV_LISTING = "dl#articles dd";
+const ARXIV_ABS = "#abs blockquote.abstract";
+const skipDescriptor = (el: Element) => el.matches(".descriptor");
+
+export const arxiv: Adapter = {
+  name: "arxiv",
+  matches: (doc, hostname) =>
+    hostIs(hostname, "arxiv.org") || !!doc.querySelector(`${ARXIV_LISTING} .list-title, ${ARXIV_ABS}`),
+  find(doc) {
+    const out: UnitCandidate[] = [];
+    for (const dd of doc.querySelectorAll(ARXIV_LISTING)) {
+      const abstract = dd.querySelector(".meta > p");
+      const title = dd.querySelector(".list-title");
+      if (!abstract || !title) continue;
+      out.push({ kind: "arxiv-abstract", els: [abstract], skip: skipDescriptor, placement: "above-right", inline: () => title });
+    }
+    for (const abstract of doc.querySelectorAll(ARXIV_ABS)) {
+      const title = abstract.parentElement?.querySelector("h1.title");
+      out.push({
+        kind: "arxiv-abstract",
+        els: [abstract],
+        skip: skipDescriptor,
+        placement: "above-right",
+        inline: () => title ?? null,
+      });
+    }
+    if (out.length || doc.querySelector("dl#articles")) return out;
+    return article.find(doc);
+  },
+};
+
 // ------------------------------------------------------------------------------------- generic main article
 //
 // For any other site the user switches on. A unit is an article's own prose: its paragraphs, list items,
@@ -748,7 +792,7 @@ export const article: Adapter = {
   },
 };
 
-export const ADAPTERS = [linkedin, x, threads, facebook, reddit, github, hackernews, notion, article];
+export const ADAPTERS = [linkedin, x, threads, facebook, reddit, github, hackernews, arxiv, notion, article];
 
 /** The first adapter that recognizes the page (the generic reader always does). */
 export function pickAdapter(doc: Document, hostname: string): Adapter {
