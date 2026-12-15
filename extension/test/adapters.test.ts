@@ -509,11 +509,13 @@ describe("Reddit adapter", () => {
 });
 
 describe("GitHub adapter", () => {
-  it("reads every Markdown body (description, comments, README), not the editor's preview", () => {
+  it("reads every Markdown body (description, comments, README), not the editor's preview or a commit's title", () => {
     const d = dom(`<div data-testid="issue-body"><div data-testid="markdown-body" class="markdown-body"><div class="markdown-body"><p>${words("desc", 80)}</p></div></div></div>
       <div class="timeline-comment"><table><tbody><tr><td class="comment-body markdown-body js-comment-body"><p>${words("comment", 20)}</p></td></tr></tbody></table></div>
       <article class="markdown-body entry-content"><h1>Readme</h1><p>${words("readme", 100)}</p></article>
-      <form><div class="js-preview-body markdown-body"><p>${words("draft", 10)}</p></div></form>`);
+      <form><div class="js-preview-body markdown-body"><p>${words("draft", 10)}</p></div></form>
+      <div><span>added a commit that references this issue</span><div class="commitMessageText">
+        <a class="commitHashLink" href="/o/r/commit/abc"><div class="markdown-body"><p>fix #12</p></div></a></div></div>`);
     expect(pickAdapter(d, "github.com")).toBe(github);
     expect(texts(d, github).map((t) => t.split(/\s/)[0])).toEqual(["desc", "comment", "Readme"]);
   });

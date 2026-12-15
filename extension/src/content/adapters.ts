@@ -320,7 +320,9 @@ export const reddit: Adapter = {
 // Everything written in Markdown is a .markdown-body (checked 2026-12-02): an issue's or pull request's
 // description, every comment and review comment, discussions, READMEs and release notes. The new React issue
 // pages and the older pull request pages both use it. Each outermost one is a unit; the comment editor's
-// preview is left out.
+// preview is left out, and so is one inside a link: in a timeline row like "added a commit that references this
+// issue", the commit's one-line title is a .markdown-body inside the commit link (checked 2026-12-15). It is a
+// label, not something anyone posted, and its badge could only say "too short", floating over the next row.
 
 // The author's name link: a.author on the older pages; on the React issue pages, issue-body-header-author for the
 // description and avatar-link for each comment (checked 2026-12-15). Without the last, comment badges floated at
@@ -332,7 +334,7 @@ export const github: Adapter = {
   matches: (_doc, hostname) => hostIs(hostname, "github.com"),
   find(doc) {
     const bodies = [...doc.querySelectorAll(".markdown-body")].filter(
-      (b) => !b.closest('form, textarea, .js-preview-body, [data-testid="markdown-editor"]'),
+      (b) => !b.closest('form, textarea, .js-preview-body, [data-testid="markdown-editor"], a'),
     );
     // the badge follows the comment author's name ("name [badge] commented 2 days ago")
     return outermost(bodies).map((b) => ({
