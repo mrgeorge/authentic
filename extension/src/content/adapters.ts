@@ -3,7 +3,7 @@
 // Each adapter recognizes its site by hostname or by DOM shape, so the synthetic fixture pages (served from
 // 127.0.0.1) exercise the same code as the real sites. Real markup changes often. Checked against the live
 // sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02; Hacker News
-// and GitHub issue comments 2026-12-15. Reddit
+// and GitHub issue and pull request pages 2026-12-15. Reddit
 // (its "shreddit" markup) and Notion are untested on the live sites. Substack and Medium need no adapter of
 // their own: the generic article reader reads their posts.
 
@@ -328,6 +328,10 @@ export const reddit: Adapter = {
 // description and avatar-link for each comment (checked 2026-12-15). Without the last, comment badges floated at
 // the comment's top right instead of following the name as the description's does.
 const GITHUB_AUTHOR = 'a.author, a[data-testid="issue-body-header-author"], a[data-testid="avatar-link"]';
+// A pull request's description (React pages, checked 2026-12-15) heads it "Created by name on date", where the
+// name is a plain span with a hashed class. The chip follows that span, so it reads "name [badge] on date" as the
+// comments do. Every comment, review and review-thread reply on those pages has an avatar-link.
+const GITHUB_PR_AUTHOR = '[class*="actorLogin"]';
 
 export const github: Adapter = {
   name: "github",
@@ -342,8 +346,9 @@ export const github: Adapter = {
       els: [b],
       placement: "above-right",
       inline: () => {
-        const author = headerBefore(b, GITHUB_AUTHOR, 5);
-        return author && author.textContent?.trim() ? lineOf(author, author.parentElement ?? author) : null;
+        const author = headerBefore(b, `${GITHUB_AUTHOR}, ${GITHUB_PR_AUTHOR}`, 5);
+        if (!author?.textContent?.trim()) return null;
+        return author.matches(GITHUB_PR_AUTHOR) ? { follow: author } : lineOf(author, author.parentElement ?? author);
       },
     }));
   },

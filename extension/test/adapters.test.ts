@@ -238,6 +238,15 @@ describe("badges in the post's header, after the author's name", () => {
     expect(spot.textContent).toBe("octo");
   });
 
+  it("GitHub: right after the author's name on a React pull request's description", () => {
+    const d = dom(`<div class="card__abc"><h2>Description</h2><div class="header__abc"><div class="identity__abc">
+        <span class="attribution__abc"><span>Created</span> by <span class="actorLogin__x1y2">octo</span>
+        <relative-time>Jul 10</relative-time></span></div></div>
+      <div class="body__abc"><div><div class="markdown-body"><p>${words("desc", 80)}</p></div></div></div></div>`);
+    const spot = at(github.find(d)[0]) as { follow: Element };
+    expect(spot.follow.textContent).toBe("octo");
+  });
+
   it("GitHub: after the author's name on a React issue page's comment, not its avatar", () => {
     const d = dom(`<div data-testid="timeline-row-border-1"><div class="Header"><a class="avatarLink" href="/octo"><img alt=""></a>
         <div class="TitleContainer"><a data-testid="avatar-link" href="/octo">octo</a></div>
