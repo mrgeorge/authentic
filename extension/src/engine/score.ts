@@ -24,6 +24,7 @@ export interface EngineInfo {
   bands: Bands | null; // when present, verdicts come from these instead of `threshold`
   surprisal: boolean; // runs with the surprisal channel take two passes per window (engine/surprisal.ts)
   featureScale: number;
+  poolMask: boolean; // the model takes a pooling mask, so windows are padded to a few fixed lengths (engine/pad.ts)
 }
 
 /** `authentic-model.json` in a build's weights folder (tools/mlc/make_source_lora.py; v1-f builds have none). */
@@ -32,6 +33,7 @@ export interface AuthenticModel {
   normalize: string;
   surprisal: boolean;
   feature_scale?: number;
+  pool_mask?: boolean; // score/score_top take a pooling bias (tools/mlc/patch_heads.py)
   threshold?: number; // written by tools/mlc/check_v1j.py once refit on this build's validation scores
   fpr?: number;
   calibration?: CalibrationFile; // a copy of runs/models/<run>/calibration-browser.json (fit_calibration)
@@ -108,6 +110,7 @@ export const V1F_WEBGPU: EngineInfo = {
   bands: null,
   surprisal: false,
   featureScale: 5,
+  poolMask: false,
 };
 
 /** What a build's weights folder says about itself; v1-f's builds predate the file. */
@@ -122,6 +125,7 @@ export function engineInfo(m: AuthenticModel | null): EngineInfo {
     bands: m.calibration ? readBands(m.calibration, m.run) : null,
     surprisal: !!m.surprisal,
     featureScale: m.feature_scale ?? 5,
+    poolMask: !!m.pool_mask,
   };
 }
 

@@ -137,6 +137,16 @@ top in float32.
   4. `score_top(h0, tok_feats, doc_stats)` runs layers 8–23 again with the adapters on, then the heads.
 
   The KV cache and RNN state are reset between the two top passes. Layers 0–7 run once.
+- **Fixed window lengths.** With `"pool_mask": true` in `authentic-model.json` (make_source_lora.py writes it;
+  add it by hand to an older `$W/src/authentic-model.json` before converting and compiling), `score_top` takes one
+  more input, `pool_bias`: 0 at real tokens and -1e30 at padding, added to the attention pooling's logits. The
+  extension then pads every window with token 0 to 128, 256, 384 or 512 tokens, and calls `vocab_stats` on whole
+  128-position chunks. Without fixed lengths, tvmjs's pooled allocator kept a new set of GPU buffers for every
+  window length; Safari keeps destroyed buffers' memory too long to empty the pool, and went past its 4 GB limit
+  (`extension/src/engine/pad.ts`). The padding is exact in principle: the model is causal, the token head reads
+  only the real rows, and the bias masks the pooling as training does (train.Detector). The weights don't change,
+  only the wasm, but check a new build with `check_v1j.sh` before shipping it, and keep the json and the wasm
+  together: an engine given a flag the wasm wasn't compiled with calls it with the wrong arguments.
 - **Features.** `extension/src/engine/surprisal.ts` turns the stats into the 6 token features and 6 window stats
   (train.surprisal_features). Its parity fixture comes from `extension/scripts/make_parity.py`.
 - **The check.** `zsh check_v1j.sh` is one command, and it waits for a free GPU before each GPU step.
