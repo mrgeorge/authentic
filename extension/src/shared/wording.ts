@@ -3,13 +3,14 @@
 
 import type { ScoreResult, Span, SpanClass, Strength, Verdict } from "./types";
 
-/** The badge's top level has two verdicts: AI-generated and mixed both read as AI there, and the card shows
- * the mix. A score between the bands is "unclear", in its own neutral tone. Short text gets a muted state. */
+/** The badge's tone: AI-generated and mixed share the AI color, and the chip's words tell them apart ("Reads
+ * as AI", "Reads as part AI"), as the card's title does. One label for both made a mixed text's chip claim more
+ * than its card. A score between the bands is "unclear", in its own neutral tone. Short text gets a muted state. */
 export type Tone = "ai" | "human" | "unsure" | "idle";
 
 export const CHIP_LABEL: Record<Verdict, string> = {
   ai: "Reads as AI",
-  mixed: "Reads as AI",
+  mixed: "Reads as part AI",
   unsure: "Unclear",
   human: "Reads as human",
   not_enough_signal: "Too short to tell",
@@ -178,6 +179,15 @@ export const MISS_LINE =
 
 export function caveatLine(r: ScoreResult): string {
   return r.verdict === "human" ? MISS_LINE : "";
+}
+
+/** The card's line, in place of the mix bar, when the text reads as AI but the token head marked no passage as
+ * AI (the document head and the token head are separate, so they can disagree). A bar
+ * at 100% human would contradict the label above it. */
+export const NO_AI_PASSAGES = "No passage stands out as AI: the label comes from the text as a whole.";
+
+export function noAiPassages(r: ScoreResult): boolean {
+  return (r.verdict === "ai" || r.verdict === "mixed") && !r.spans.some((s) => s.cls !== "human");
 }
 
 export function involvementLine(r: ScoreResult): string {

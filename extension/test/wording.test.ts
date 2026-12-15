@@ -12,6 +12,8 @@ import {
   loadingTitle,
   unsupported,
   involvementLine,
+  NO_AI_PASSAGES,
+  noAiPassages,
   percentages,
   calibrationLines,
   scoreScale,
@@ -30,10 +32,25 @@ describe("wording guardrails", () => {
     for (const s of all.filter((s) => !short.has(s))) expect(s).toMatch(/^Reads as /);
   });
 
-  it("merges AI-generated and mixed at the top level; the card keeps them apart", () => {
-    expect(CHIP_LABEL.ai).toBe(CHIP_LABEL.mixed);
+  it("tells AI-generated and mixed apart on the chip as on the card, in the same tone", () => {
+    expect(CHIP_LABEL.mixed).toBe("Reads as part AI");
+    expect(CHIP_LABEL.ai).not.toBe(CHIP_LABEL.mixed);
+    expect(VERDICT_LABEL.mixed.startsWith(CHIP_LABEL.mixed)).toBe(true);
     expect(tone("ai")).toBe(tone("mixed"));
     expect(VERDICT_LABEL.ai).not.toBe(VERDICT_LABEL.mixed);
+  });
+
+  it("says no passage stands out, rather than showing an all-human bar, when an AI verdict marks no passage", () => {
+    const r = (verdict: ScoreResult["verdict"], cls: "human" | "ai_assisted"): ScoreResult => ({
+      id: "x", verdict, strength: "moderate", p_ai: 0.96, involvement: 0.2, n_words: 200, model: "m", version: "v",
+      operating_point: { threshold: 0.9, fpr: 0.01, aggregation: "max", calibrated: true },
+      spans: [{ start: 0, end: 10, cls: "human", confidence: 0.9 }, { start: 11, end: 20, cls, confidence: 0.6 }],
+    });
+    expect(noAiPassages(r("mixed", "human"))).toBe(true);
+    expect(noAiPassages(r("ai", "human"))).toBe(true);
+    expect(noAiPassages(r("mixed", "ai_assisted"))).toBe(false);
+    expect(noAiPassages(r("human", "human"))).toBe(false);
+    expect(NO_AI_PASSAGES).toMatch(/^No passage stands out as AI/);
   });
 
   it("always carries uncertainty and the not-proof reminder", () => {

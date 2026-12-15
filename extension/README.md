@@ -80,6 +80,10 @@ You need Node 22+ (`brew install node`) and the repo's Python env (`uv`).
    page (a forum, a Q&A page, docs, Wikipedia) is read as **passages**: runs of nearby text of about 180 words,
    each scored as it scrolls near and rescanned when scrolling stops. Teaser cards and link lists are left out.
 
+   Hacker News (news.ycombinator.com) is off until you switch it on too, but it has an adapter of its own: a
+   submission's text (Ask HN, Show HN) gets its chip after the title, and each comment its chip at the end of
+   its header line (short ones show no chip).
+
    An article over 500 words, anywhere, is scored in **sections** of about 350 words (about one model window),
    broken at paragraphs and headings, so the part on screen is labeled in seconds rather than after the whole
    text. A live blog (nytimes.com/live) is read post by post, reporter updates included, each post in sections
@@ -346,24 +350,27 @@ certification notes and the privacy policy's Edge paragraph. Publishing on Edge 
 
 - **Badges.** On the post sites the badge is a chip in the post's header, so it sits in the page like part of it:
   after the author's (or commenter's) name and degree on LinkedIn, at the end of the name's line on Facebook, X and Reddit, after
-  the username on Threads, after the comment author on GitHub. If a header isn't found it floats beside the post,
-  as it does on Notion and articles. The top
-  level has three verdicts: "Reads as AI" (AI-generated and mixed alike) as a pink-purple pill, "Reads as
-  human" as a teal one, and "Unclear" as a blue one when the score falls between the bands. A dashed outline and
+  the username on Threads, after the comment author on GitHub, after the title and at the end of each comment's
+  header line on Hacker News. If a header isn't found it floats beside the post, as it does on Notion and
+  articles. The top level has four verdicts: "Reads as AI" and "Reads as part AI" (AI-generated and mixed) as a
+  pink-purple pill, "Reads as human" as a teal one, and "Unclear" as a blue one when the score falls between the
+  bands. A dashed outline and
   hollow dot mean a weak signal. Chips follow the page's own light
   or dark background, not the OS setting. Units under 75 words are never sent: they get a muted "Too short to tell"
   chip in a post's header, and on live-blog posts, but nothing on X and Threads (nearly every post there is
   short) or in articles and passages. While a unit is being scored it shows a pulsing gray dot ("Reading…").
   A hollow gray dot ("Scorer offline") means the scorer isn't reachable; the toolbar icon then shows "off", and
   the unit is retried after a few seconds.
-- **The card** (click a badge) separates what the top level merges: "Reads as AI-generated" or "Reads as part
-  AI, part human". It also shows the signal strength (how far the score is past the band it crossed, with a
+- **The card** (click a badge) says the verdict in full: "Reads as AI-generated" or "Reads as part AI, part
+  human". It also shows the signal strength (how far the score is past the band it crossed, with a
   three-bar meter) and a scale from 0 to 100% split into the human, unclear and AI ranges for the text's length,
   with the score pinned on it. An ⓘ beside it explains the calibration: the length bucket and what each range
   promises on validation texts. Below that is a bar showing what share of the words reads as AI-generated,
   AI-assisted or human, with its own ⓘ saying the passages carry more uncertainty than the label. Under "Reads as
   human" it adds that AI text from other tools is missed more often. The bar doubles as the color key for the
-  highlights.
+  highlights. When a text reads as AI but no passage is marked (the document head and the token head are
+  separate, so they can disagree), the card says so in place of the bar, since a bar at 100% human would
+  contradict the label.
 - **Highlights** appear when you click a badge, or all the time with "Always show highlights" (in the popup or
   the options page). Purple marks text that reads as AI-generated and amber marks AI-assisted (edited or
   polished). Human-written text is left unmarked. They're drawn with the CSS Custom Highlight API, so the page's

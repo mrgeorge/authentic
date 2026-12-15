@@ -21,6 +21,8 @@ import { unsupported,
   calibrationLines,
   caveatLine,
   involvementLine,
+  NO_AI_PASSAGES,
+  noAiPassages,
   DOWNLOADING_LABEL,
   LOADING_LABEL,
   loadingTitle,
@@ -408,6 +410,10 @@ export class Overlay {
     mix.append(head);
     if (!m.highlightsSupported) {
       mix.append(el("p", "", "Highlights need a browser with the CSS Custom Highlight API."));
+    } else if (noAiPassages(r)) {
+      mix.append(el("p", "", NO_AI_PASSAGES));
+      const inv = involvementLine(r);
+      if (inv) mix.append(el("p", "", inv));
     } else if (r.spans.length) {
       const shares = spanMix(m.text, r.spans);
       const pct = percentages(shares);
