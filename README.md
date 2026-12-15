@@ -25,6 +25,21 @@ read that way. The model runs on your own GPU, so nothing you read leaves your c
 |---|---|---|
 | ![Labels sit in the post header as you scroll](extension/store/screenshots/1-feed.png) | ![Docs and articles are labeled section by section](extension/store/screenshots/6-doc.png) | ![The model runs on your GPU, inside your browser](extension/store/screenshots/4-private.png) |
 
+## Quickstart
+
+1. **Install the extension** from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) on a computer with a GPU (see
+   [extension/README.md](extension/README.md)). It's a ~1 GB download, with the model included.
+   Chrome's install dialog lists the sites it will read: Facebook, GitHub, LinkedIn, Medium, Notion,
+   Reddit, Substack, Threads, and X.
+3. **Open a page with posts or articles** on one of those sites. While the model loads onto your GPU, labels say
+   "Loading model" (a few seconds, once per browser session). Then each post or section of 75 words or more gets a
+   label as it scrolls into view: **Reads as AI**, **Reads as human**, or **Unclear**. Shorter text gets no verdict
+   ("Too short to tell").
+4. **Click on a label** for the detail on the score and to see the passages highlighted that the model identified as appearing like AI.
+5. **Optional:** pin Authentic from the puzzle-piece menu and click its icon to:
+   - enable it for all sites (toggle Other Sites -> All others) or enable/disable for individual site.
+   - see cumulative statistics about your feed under "Activity and settings."
+
 ## Why
 
 - **An early signal while you read.** The frustrating moment is realizing, a few paragraphs in, that a post or a
