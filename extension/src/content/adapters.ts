@@ -3,7 +3,7 @@
 // Each adapter recognizes its site by hostname or by DOM shape, so the synthetic fixture pages (served from
 // 127.0.0.1) exercise the same code as the real sites. Real markup changes often. Checked against the live
 // sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02; Hacker News
-// 2026-12-15. Reddit
+// and GitHub issue comments 2026-12-15. Reddit
 // (its "shreddit" markup) and Notion are untested on the live sites. Substack and Medium need no adapter of
 // their own: the generic article reader reads their posts.
 
@@ -322,7 +322,10 @@ export const reddit: Adapter = {
 // pages and the older pull request pages both use it. Each outermost one is a unit; the comment editor's
 // preview is left out.
 
-const GITHUB_AUTHOR = 'a.author, a[data-testid="issue-body-header-author"]';
+// The author's name link: a.author on the older pages; on the React issue pages, issue-body-header-author for the
+// description and avatar-link for each comment (checked 2026-12-15). Without the last, comment badges floated at
+// the comment's top right instead of following the name as the description's does.
+const GITHUB_AUTHOR = 'a.author, a[data-testid="issue-body-header-author"], a[data-testid="avatar-link"]';
 
 export const github: Adapter = {
   name: "github",

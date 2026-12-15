@@ -237,6 +237,16 @@ describe("badges in the post's header, after the author's name", () => {
     expect(spot.localName).toBe("strong");
     expect(spot.textContent).toBe("octo");
   });
+
+  it("GitHub: after the author's name on a React issue page's comment, not its avatar", () => {
+    const d = dom(`<div data-testid="timeline-row-border-1"><div class="Header"><a class="avatarLink" href="/octo"><img alt=""></a>
+        <div class="TitleContainer"><a data-testid="avatar-link" href="/octo">octo</a></div>
+        <a class="HeaderLink" href="#issuecomment-1"><relative-time>3 weeks ago</relative-time></a><span>Member</span></div>
+      <div data-testid="comment-viewer-outer-box-1"><div><div data-testid="markdown-body" class="markdown-body"><p>${words("comment", 80)}</p></div></div></div></div>`);
+    const spot = at(github.find(d)[0]) as Element;
+    expect(spot.textContent).toBe("octo"); // the name's line, not the avatar or the "Member" label
+    expect(spot.querySelector('[data-testid="avatar-link"]')).not.toBeNull();
+  });
 });
 
 describe("Notion-like fixture (Notion adapter)", () => {
