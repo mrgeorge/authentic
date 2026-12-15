@@ -147,6 +147,10 @@ top in float32.
   only the real rows, and the bias masks the pooling as training does (train.Detector). The weights don't change,
   only the wasm, but check a new build with `check_v1j.sh` before shipping it, and keep the json and the wasm
   together: an engine given a flag the wasm wasn't compiled with calls it with the wrong arguments.
+  The check on v1-j (2026-12-15) found it exact in practice too. Across the 5,179 validation texts, their 100-word
+  cuts and the 742 splices, window scores moved by at most 2.1e-08 against the unpadded build, and every accuracy
+  figure and the refit threshold came out the same. The cost is speed: the padded positions are computed too.
+  In Chrome on an M4 Pro, the 60-post feed took 41.7 s, against 34.8 s unpadded.
 - **Features.** `extension/src/engine/surprisal.ts` turns the stats into the 6 token features and 6 window stats
   (train.surprisal_features). Its parity fixture comes from `extension/scripts/make_parity.py`.
 - **The check.** `zsh check_v1j.sh` is one command, and it waits for a free GPU before each GPU step.
