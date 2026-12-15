@@ -9,9 +9,8 @@
 
 > **Written with Claude Code.** Most of the code and documentation in this repository were written with Claude Code.
 
-Authentic is a small open model that spots AI-written text, and a browser extension that runs it while you browse.
-As you scroll, it labels posts, comments and documents that read as AI-written and highlights the passages that
-read that way. The model runs on your own GPU, so nothing you read leaves your computer.
+Authentic is a small open model that spots AI-written text, and a browser extension that runs it while you scroll.
+It labels posts, comments and documents that read as AI-written and highlights the relevant passages. The model runs on your own GPU, so nothing leaves your computer.
 
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live)
   · [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live)
