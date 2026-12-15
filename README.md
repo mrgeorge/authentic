@@ -32,7 +32,8 @@ It labels posts, comments and documents that read as AI-written and highlights t
    Reddit, Substack, Threads, and X.
 3. **Open a page with posts or articles** on one of those sites. While the model loads onto your GPU, labels say
    "Loading model" (a few seconds, once per browser session). Then each post or section of 75 words or more gets a
-   label as it scrolls into view: **Reads as AI**, **Reads as human**, or **Unclear**. Shorter text gets no verdict
+   label as it scrolls into view: **Reads as AI**, **Reads as part AI**, **Reads as human**, or **Unclear**. Shorter
+   text gets no verdict
    ("Too short to tell").
 4. **Click on a label** for the detail on the score and to see the passages highlighted that the model identified as appearing like AI.
 5. **Optional:** pin Authentic from the puzzle-piece menu and click its icon to:

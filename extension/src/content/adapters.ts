@@ -2,7 +2,8 @@
 //
 // Each adapter recognizes its site by hostname or by DOM shape, so the synthetic fixture pages (served from
 // 127.0.0.1) exercise the same code as the real sites. Real markup changes often. Checked against the live
-// sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02. Reddit
+// sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02; Hacker News
+// 2026-12-15. Reddit
 // (its "shreddit" markup) and Notion are untested on the live sites. Substack and Medium need no adapter of
 // their own: the generic article reader reads their posts.
 
@@ -13,7 +14,7 @@ export type Placement = "above-right" | "right-gutter";
 
 export interface UnitCandidate {
   kind: "linkedin-post" | "linkedin-comment" | "x-post" | "threads-post" | "facebook-post" | "reddit-post" | "github-comment" |
-    "notion-section" | "article" | "passage";
+    "hn-post" | "hn-comment" | "notion-section" | "article" | "passage";
   els: Element[]; // read in order and joined; els[0] identifies the unit across rescans
   skip?: SkipFn; // elements inside els to leave out of the text
   placement: Placement; // where a floating badge goes when there is no inline spot
@@ -374,6 +375,48 @@ export const notion: Adapter = {
   },
 };
 
+// ------------------------------------------------------------------------------------------- Hacker News
+//
+// Checked 2026-12-15. An item page is a table: the submission's title row (.titleline: the link and the site),
+// its subtext row, then its text, if it has one (.toptext: Ask HN, Show HN); the comments are rows of their
+// own, each a .comhead line (author, age, links) above a .commtext. The badge follows the title, as it follows
+// the author's name on other sites, and ends each comment's header line. Without this adapter the generic
+// passage reader floats the badge beside the text, on the right edge of the page. Most comments are under
+// MIN_WORDS, so they get no "too short" chip.
+
+export const hackernews: Adapter = {
+  name: "hackernews",
+  matches: (doc, hostname) =>
+    hostIs(hostname, "news.ycombinator.com") || !!doc.querySelector("table.fatitem .titleline, .comment-tree .commtext"),
+  find(doc) {
+    const out: UnitCandidate[] = [];
+    for (const t of doc.querySelectorAll("table.fatitem .toptext")) {
+      // a link submission has an empty .toptext: no unit, or its title would get a "too short" chip
+      if (t.closest("form") || !t.textContent?.trim()) continue;
+      out.push({
+        kind: "hn-post",
+        els: [t],
+        placement: "above-right",
+        inline: () => {
+          const title = t.closest("table.fatitem")?.querySelector(".titleline");
+          return title ? { follow: title } : null;
+        },
+      });
+    }
+    for (const t of doc.querySelectorAll(".commtext")) {
+      if (t.closest("form")) continue;
+      out.push({
+        kind: "hn-comment",
+        els: [t],
+        placement: "above-right",
+        inline: () => headerBefore(t, ".comhead", 3),
+        quietShort: true,
+      });
+    }
+    return out;
+  },
+};
+
 // ------------------------------------------------------------------------------------- generic main article
 //
 // For any other site the user switches on. A unit is an article's own prose: its paragraphs, list items,
@@ -695,7 +738,7 @@ export const article: Adapter = {
   },
 };
 
-export const ADAPTERS = [linkedin, x, threads, facebook, reddit, github, notion, article];
+export const ADAPTERS = [linkedin, x, threads, facebook, reddit, github, hackernews, notion, article];
 
 /** The first adapter that recognizes the page (the generic reader always does). */
 export function pickAdapter(doc: Document, hostname: string): Adapter {

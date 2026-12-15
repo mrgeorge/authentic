@@ -39,4 +39,5 @@ body:
     id: version
     attributes:
       label: Browser and extension version
-      placeholder: Chrome 144, Authentic 0.3.18
+      description: The extension's version is under "Activity and settings" in its popup.
+      placeholder: Chrome 144, Authentic 0.3.19

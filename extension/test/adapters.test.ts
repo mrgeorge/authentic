@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
-import { article, facebook, github, linkedin, linkedinHeaderRow, notion, pickAdapter, reddit, sections, SPLIT_ABOVE, threads, x } from "../src/content/adapters";
+import { article, facebook, github, hackernews, linkedin, linkedinHeaderRow, notion, pickAdapter, reddit, sections, SPLIT_ABOVE, threads, x } from "../src/content/adapters";
 import { extract } from "../src/content/text";
 import { countWords, MIN_WORDS } from "../src/shared/settings";
 
@@ -200,6 +200,33 @@ describe("badges in the post's header, after the author's name", () => {
         <shreddit-comment><div slot="commentMeta">reply-author</div><div slot="comment"><p>${words("reply", 10)}</p></div></shreddit-comment>
       </shreddit-comment>`);
     expect(reddit.find(d).map((u) => (at(u) as Element).textContent!.trim().split(" ")[0])).toEqual(["u/poster", "parent-author", "reply-author"]);
+  });
+
+  it("Hacker News: a submission's text after its title, each comment at the end of its header line", () => {
+    // the item page's markup, checked 2026-12-15 (trimmed)
+    const d = dom(`<table class="fatitem"><tr class="athing submission"><td class="title"><span class="titleline">
+        <a href="https://example.com">Show HN: Something</a><span class="sitebit comhead"> (example.com)</span></span></td></tr>
+      <tr><td class="subtext"><span class="subline">2 points by <a href="user?id=ana">ana</a></span></td></tr>
+      <tr><td><div class="toptext">${words("post", 40)}<p>${words("more", 40)}</div></td></tr>
+      <tr><td><form action="comment"><textarea name="text"></textarea></form></td></tr></table>
+      <table class="comment-tree"><tr class="athing comtr"><td><table><tr><td class="default">
+        <div><span class="comhead"><a href="user?id=ben">ben</a> <span class="age"><a href="item?id=2">1 hour ago</a></span></span></div><br>
+        <div class="comment"><div class="commtext c00">${words("comment", 90)}</div><div class="reply"><p>reply</p></div></div>
+      </td></tr></table></td></tr></table>`);
+    expect(pickAdapter(d, "127.0.0.1").name).toBe("hackernews");
+    expect(pickAdapter(dom("<p>x</p>"), "news.ycombinator.com").name).toBe("hackernews");
+    const units = hackernews.find(d);
+    expect(units.map((u) => u.kind)).toEqual(["hn-post", "hn-comment"]);
+    expect(texts(d, hackernews).map((t) => t.split(/\s+/).length)).toEqual([80, 90]);
+    expect(texts(d, hackernews)[1]).not.toContain("reply");
+    expect((at(units[0]) as { follow: Element }).follow.className).toBe("titleline");
+    const head = at(units[1]) as Element;
+    expect(head.className).toBe("comhead");
+    expect(head.textContent).toContain("ben");
+    expect(units[1].quietShort).toBe(true);
+    // a link submission: an empty .toptext is no unit
+    d.querySelector(".toptext")!.textContent = "";
+    expect(hackernews.find(d).map((u) => u.kind)).toEqual(["hn-comment"]);
   });
 
   it("GitHub: after the comment author's name", () => {

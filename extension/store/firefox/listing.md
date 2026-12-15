@@ -41,8 +41,8 @@ that read that way. It is a free research preview.
   other sites, one at a time, from the toolbar button; Firefox asks you for access to each.
 
 **What you see**
-- A label in each post's header: "Reads as AI", "Unclear", "Reads as human" or "Too short to tell" (under 75
-  words there is no verdict).
+- A label in each post's header: "Reads as AI", "Reads as part AI", "Unclear", "Reads as human" or "Too short to
+  tell" (under 75 words there is no verdict).
 - Click it for the details: how strong the signal is, the share of the text that reads as AI-written or AI-edited,
   and the passages that read that way.
 

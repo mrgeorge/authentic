@@ -18,4 +18,5 @@ body:
     id: version
     attributes:
       label: Browser, OS, GPU and extension version
-      placeholder: Firefox 147 on macOS 26 (M4), Authentic 0.3.18
+      description: The extension's version is under "Activity and settings" in its popup.
+      placeholder: Firefox 147 on macOS 26 (M4), Authentic 0.3.19

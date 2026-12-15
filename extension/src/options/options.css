@@ -53,6 +53,7 @@ td.site { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-spa
 td.bar-cell { width: 38%; }
 td.num, th.num { text-align: right; }
 .empty { color: var(--muted); padding: 12px 0; }
+.version { font-size: 12px; font-variant-numeric: tabular-nums; }
 #other-sites { margin-top: 12px; }
 #other-sites.superseded #other-list, #other-sites.superseded .add { opacity: .45; }
 #other-list li .site-icon { width: 20px; height: 20px; border-radius: 6px; font-size: 10.5px; }

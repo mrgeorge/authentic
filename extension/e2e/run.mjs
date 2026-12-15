@@ -450,6 +450,8 @@ await check("the options page counts what was read, overall and by site", async 
   await p.locator("#sites-table td.site", { hasText: "127.0.0.1" }).waitFor({ timeout: 3000 });
   await p.locator('#span button[data-span="hour"]').click();
   assert.equal(await p.locator('#span button[aria-checked="true"]').textContent(), "Last hour");
+  const { version } = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  assert.equal(await p.locator("#version").textContent(), `v${version}`);
   await p.screenshot({ path: join(out, "options.png"), fullPage: true });
   const nSites = JSON.parse(readFileSync(new URL("../src/shared/sites.json", import.meta.url), "utf8")).sites.length;
   assert.equal(await p.locator("#default-sites input").count(), nSites, "one switch per default site");
@@ -541,6 +543,8 @@ await check("popup shows the server status", async () => {
   await p.locator("#status.ok").waitFor({ timeout: 5000 });
   assert.match(await p.locator("#status").textContent(), /stub backend/);
   assert.ok(!/this is wrong|export/i.test(await p.locator("body").innerText()), "popup still offers feedback");
+  const { version } = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  assert.equal(await p.locator("#version").textContent(), `v${version}`);
 });
 
 await check("no page errors", async () => assert.deepEqual(errors.filter((e) => !e.includes("favicon")), []));

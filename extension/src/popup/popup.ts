@@ -214,6 +214,8 @@ async function main() {
     e.preventDefault();
     void chrome.runtime.openOptionsPage();
   });
+  // the installed version, to quote in a bug report
+  $("version").textContent = `v${chrome.runtime.getManifest().version}`;
 
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="backend"]')) {
     r.checked = r.value === settings.backend;
