@@ -18,6 +18,12 @@ beside the 4-bit base weights, so one copy of the weights serves both passes:
 The caller computes the features from `vocab_stats` (train.surprisal_features) and runs `base_top` and
 `score_top` in separate KV/RNN sequences, since each runs the same layers.
 
+With `"pool_mask": true` in `authentic-model.json` (make_source_lora.py writes it), `score` and `score_top` take one
+more input, `pool_bias` [1, s, 1] float32, added to the attention pooling's logits: 0 at real tokens, -1e30 at
+padding. The extension then pads every window to one of a few fixed lengths, so tvmjs reuses its GPU buffers
+(extension/src/engine/pad.ts). The model is causal and the token head reads only the real rows, so with the bias the
+padded outputs are the unpadded ones, as in training, which pads its batches and masks the pooling the same way.
+
   python patch_heads.py <site-packages>/mlc_llm/model/qwen35/qwen35_model.py
 """
 
@@ -188,9 +194,17 @@ class AuthenticHeads(nn.Module):
     def to(self, dtype: Optional[str] = None):  # stay float32 whatever the model dtype
         pass
 
-    def forward(self, h: Tensor, tok_feats: Optional[Tensor] = None, doc_stats: Optional[Tensor] = None):
+    def forward(
+        self,
+        h: Tensor,
+        tok_feats: Optional[Tensor] = None,
+        doc_stats: Optional[Tensor] = None,
+        pool_bias: Optional[Tensor] = None,
+    ):
         h = h.astype("float32")  # [1, s, H]
         w = op.matmul(h, op.permute_dims(self.attn_weight)) + self.attn_bias  # [1, s, 1]
+        if pool_bias is not None:  # [1, s, 1]: 0, or -1e30 at padding (train.Detector's mask)
+            w = w + pool_bias
         w = op.softmax(w, axis=1)
         pooled = op.sum(w * h, axis=1)  # [1, H]
         tok_in = h
@@ -220,11 +234,12 @@ sub(
         input_embeds: Tensor,
         paged_kv_cache: PagedKVCache,
         rnn_state: RNNState,
+        pool_bias: Optional[Tensor] = None,
     ):
         """One sequence: doc logits [1, 2] and token-head logits [1, s, 3] from the final-norm states."""
         op_ext.configure()
         hidden_states, rnn_state = self.model.forward(input_embeds, paged_kv_cache, rnn_state)
-        doc, tok = self.authentic(hidden_states)
+        doc, tok = self.authentic(hidden_states, None, None, pool_bias)
         return doc, tok, paged_kv_cache, rnn_state
 
     def _first_lora(self) -> int:
@@ -276,11 +291,12 @@ sub(
         doc_stats: Tensor,
         paged_kv_cache: PagedKVCache,
         rnn_state: RNNState,
+        pool_bias: Optional[Tensor] = None,
     ):
         """Doc logits [1, 2] and token-head logits [1, s, 3]: the LoRA layers with LoRA on, then the heads."""
         op_ext.configure()
         h, rnn_state = self._top(h0, paged_kv_cache, rnn_state, lora=True)
-        doc, tok = self.authentic(h, tok_feats, doc_stats)
+        doc, tok = self.authentic(h, tok_feats, doc_stats, pool_bias)
         return doc, tok, paged_kv_cache, rnn_state
 
     def batch_decode(''',
@@ -323,6 +339,12 @@ sub(
                 **kv,
                 "$": {"param_mode": "packed", "effect_mode": "none"},
             }
+        if AUTHENTIC.get("pool_mask"):
+            # the windows' padding out of the attention pooling (engine/pad.ts); the argument comes last, before
+            # the packed weights, as in the method's signature, which is the order MLC passes them in
+            for name in ("score", "score_top"):
+                if name in mod_spec:
+                    mod_spec[name]["pool_bias"] = nn.spec.Tensor([1, "seq_len", 1], "float32")
         return nn.spec.ModuleSpec.from_raw(mod_spec, self)""",
 )
 open(p, "w").write(s)

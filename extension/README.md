@@ -156,6 +156,11 @@ model" with a bar that fills, and the popup has a bar too (`watchLoad` in `src/b
   tokenizer, 512-token windows every 384, the highest window's P(AI), the mean involvement, and token-head spans
   mapped back to the page's text. `test/engine.test.ts` checks it against the Python code
   (`scripts/make_parity.py`).
+- **Fixed window lengths.** A build whose `authentic-model.json` sets `pool_mask` runs every window padded to 128,
+  256, 384 or 512 tokens, with the padding masked out of the pooling, so tvmjs reuses its GPU buffers instead of
+  allocating new ones for each window length (`src/engine/pad.ts`, `tools/mlc/README.md` section 5). Older
+  builds run each window at its own length. Padding costs speed (about 20% in Chrome), so it is meant for Safari,
+  where memory runs out without it; the published Chrome and Firefox builds leave it off.
 - **Which run, and its bands.** The weights folder's `authentic-model.json` (`tools/mlc/README.md`, section 5)
   names the run and its text form, and holds its verdict rules:
   - **Calibrated bands (v1-j).** These are the server's rules, fitted on this build's own 4-bit scores by

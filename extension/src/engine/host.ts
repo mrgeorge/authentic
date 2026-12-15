@@ -12,9 +12,12 @@
 // v1-f's build has one `score` call per window. A surprisal-channel build (v1-j) has two passes per window over one
 // set of base weights (tools/mlc/README.md, section 5): trunk, base_top and vocab_stats give the frozen base
 // model's statistics, engine/surprisal.ts turns them into features, and score_top runs the adapted layers and heads.
+// A build whose authentic-model.json sets pool_mask runs every window padded to one of a few fixed lengths, so
+// tvmjs reuses its GPU buffers rather than making new ones for each length (engine/pad.ts says why).
 
 import { engineInfo, runText, scoreText, type AuthenticModel, type EngineInfo, type ModelOutput, type Runner } from "./score";
-import { surprisalFeatures } from "./surprisal";
+import { padIds, padRows, paddedLength, poolBias, vocabChunks } from "./pad";
+import { DOC_STATS, SURPRISAL_FEATURES, surprisalFeatures } from "./surprisal";
 import { QwenTokenizer } from "./tokenizer";
 import type { EngineStatus, RawResponse, RawResult, ScoreResponse, ToOffscreen } from "../shared/types";
 import { UNSUPPORTED, downloadText, unsupported } from "../shared/wording";
@@ -214,61 +217,110 @@ async function load(url: string): Promise<Engine> {
     remove(kv, seq0);
     remove(rnn, seq0);
   };
-  /** The heads' outputs, read back: [1, 2] doc logits and [1, n, 3] token logits. */
-  const readOut = async (r: { get(i: number): unknown }, n: number): Promise<ModelOutput> => {
+  /** The heads' outputs, read back: [1, 2] doc logits and [1, len, 3] token logits, of which the first n rows. */
+  const readOut = async (r: { get(i: number): unknown }, n: number, len: number): Promise<ModelOutput> => {
     const doc = tvm.empty([1, 2], "float32", tvm.cpu()).copyFrom(r.get(0));
-    const tok = tvm.empty([1, n, 3], "float32", tvm.cpu()).copyFrom(r.get(1));
+    const tok = tvm.empty([1, len, 3], "float32", tvm.cpu()).copyFrom(r.get(1));
     await dev.sync();
-    return { doc: Float32Array.from(doc.toArray()), tok: Float32Array.from(tok.toArray()) };
-  };
-  const embedded = (ids: Int32Array) => {
-    const e = embed(tvm.empty([ids.length], "int32", dev).copyFrom(ids), params);
-    return e.view([1, ids.length, e.shape[1]]);
+    return { doc: Float32Array.from(doc.toArray()), tok: Float32Array.from(tok.toArray()).slice(0, n * 3) };
   };
 
-  const runPlain = async (ids: Int32Array) => {
+  /** A GPU array that keeps its buffer for the engine's life: one per input of a padded build (pad.ts), since a
+   * buffer made for one call is destroyed at its end. Called inside a scope. */
+  const kept = (shape: number[], dtype: string) => tvm.detachFromCurrentScope(tvm.empty(shape, dtype, dev));
+  const perLength = new Map<number, { ids: any; bias: any; feats: any }>();
+  const chunkInputs: { positions: any; next: any }[] = []; // one per vocab_stats call of a window, so none is rewritten before the GPU reads it
+  let docStats: any = null;
+
+  /** A window's ids on the GPU: padded to a fixed length with its pooling bias (pad.ts), or as they are for a build
+   * without the pooling mask. */
+  const place = (ids: Int32Array) => {
     const n = ids.length;
+    if (!info.poolMask) return { n, len: n, ids: tvm.empty([n], "int32", dev).copyFrom(ids), bias: null, feats: null };
+    const len = paddedLength(n);
+    let k = perLength.get(len);
+    if (!k) {
+      k = { ids: kept([len], "int32"), bias: kept([1, len, 1], "float32"), feats: info.surprisal ? kept([1, len, SURPRISAL_FEATURES], "float32") : null };
+      perLength.set(len, k);
+    }
+    k.ids.copyFrom(padIds(ids, len));
+    k.bias.copyFrom(poolBias(n, len));
+    return { n, len, ...k };
+  };
+  const embedded = (ids: unknown, len: number) => {
+    const e = embed(ids, params);
+    return e.view([1, len, e.shape[1]]);
+  };
+  /** The model's extra input, last before the weights, in a build with the pooling mask. */
+  const masked = (bias: unknown) => (info.poolMask ? [bias, params] : [params]);
+
+  const runPlain = async (ids: Int32Array) => {
     tvm.beginScope();
     try {
-      const e3 = embedded(ids);
-      open(n);
-      const r = score(e3, kv, rnn, params);
+      const w = place(ids);
+      const e3 = embedded(w.ids, w.len);
+      open(w.len);
+      const r = score(e3, kv, rnn, ...masked(w.bias));
       close();
-      return await readOut(r, n);
+      return await readOut(r, w.n, w.len);
     } finally {
       tvm.endScope();
     }
   };
 
-  const runSurprisal = async (ids: Int32Array) => {
+  /** The base model's vocab_stats at every position of a window but its last, as (n - 1) x 3. */
+  const statsOf = async (hb: unknown, ids: Int32Array): Promise<Float32Array> => {
     const n = ids.length;
-    tvm.beginScope();
-    try {
-      // pass 1, LoRA off: the layers below the adapters once (h0 serves both passes), then the base model's top
-      const e3 = embedded(ids);
-      open(n);
-      const h0 = trunk(e3, kv, rnn, params).get(0);
-      const hb = baseTop(h0, kv, rnn, params).get(0);
-      close();
-      // its statistics over the vocabulary, a chunk of positions at a time (position t predicts ids[t + 1])
-      const parts: [number, unknown][] = [];
+    const parts: [number, number, unknown][] = [];
+    if (info.poolMask) {
+      // every call at the full chunk length, so its 127 MB of logits reuse one buffer
+      vocabChunks(ids, VOCAB_CHUNK).forEach((c, i) => {
+        chunkInputs[i] ??= { positions: kept([VOCAB_CHUNK], "int32"), next: kept([VOCAB_CHUNK], "int32") };
+        const k = chunkInputs[i];
+        k.positions.copyFrom(c.positions);
+        k.next.copyFrom(c.next);
+        parts.push([c.start, c.count, tvm.empty([VOCAB_CHUNK, 3], "float32", tvm.cpu()).copyFrom(vocabStats(hb, k.positions, k.next, params))]);
+      });
+    } else {
       for (let a = 0; a < n - 1; a += VOCAB_CHUNK) {
         const c = Math.min(VOCAB_CHUNK, n - 1 - a);
         const pos = tvm.empty([c], "int32", dev).copyFrom(Int32Array.from({ length: c }, (_, i) => a + i));
         const next = tvm.empty([c], "int32", dev).copyFrom(ids.slice(a + 1, a + 1 + c));
-        parts.push([a, tvm.empty([c, 3], "float32", tvm.cpu()).copyFrom(vocabStats(hb, pos, next, params))]);
+        parts.push([a, c, tvm.empty([c, 3], "float32", tvm.cpu()).copyFrom(vocabStats(hb, pos, next, params))]);
       }
-      await dev.sync();
-      const stats = new Float32Array(Math.max(n - 1, 0) * 3);
-      for (const [a, t] of parts) stats.set((t as { toArray(): Float32Array }).toArray(), a * 3);
-      const f = surprisalFeatures(stats, n, info.featureScale);
-      // pass 2, LoRA on: the adapted layers again from h0, then the heads with the features
-      const tf = tvm.empty([1, n, 6], "float32", dev).copyFrom(f.tok);
-      const ds = tvm.empty([1, 6], "float32", dev).copyFrom(f.doc);
-      open(n);
-      const r = scoreTop(h0, tf, ds, kv, rnn, params);
+    }
+    await dev.sync();
+    const stats = new Float32Array(Math.max(n - 1, 0) * 3);
+    for (const [a, c, t] of parts) stats.set((t as { toArray(): Float32Array }).toArray().subarray(0, c * 3), a * 3);
+    return stats;
+  };
+
+  const runSurprisal = async (ids: Int32Array) => {
+    tvm.beginScope();
+    try {
+      // pass 1, LoRA off: the layers below the adapters once (h0 serves both passes), then the base model's top
+      const w = place(ids);
+      const e3 = embedded(w.ids, w.len);
+      open(w.len);
+      const h0 = trunk(e3, kv, rnn, params).get(0);
+      const hb = baseTop(h0, kv, rnn, params).get(0);
       close();
-      return await readOut(r, n);
+      // its statistics over the vocabulary, a chunk of positions at a time (position t predicts ids[t + 1])
+      const f = surprisalFeatures(await statsOf(hb, ids), w.n, info.featureScale);
+      // pass 2, LoRA on: the adapted layers again from h0, then the heads with the features
+      let tf, ds;
+      if (info.poolMask) {
+        tf = w.feats.copyFrom(padRows(f.tok, w.n, SURPRISAL_FEATURES, w.len));
+        docStats ??= kept([1, DOC_STATS], "float32");
+        ds = docStats.copyFrom(f.doc);
+      } else {
+        tf = tvm.empty([1, w.n, SURPRISAL_FEATURES], "float32", dev).copyFrom(f.tok);
+        ds = tvm.empty([1, DOC_STATS], "float32", dev).copyFrom(f.doc);
+      }
+      open(w.len);
+      const r = scoreTop(h0, tf, ds, kv, rnn, ...masked(w.bias));
+      close();
+      return await readOut(r, w.n, w.len);
     } finally {
       tvm.endScope();
     }

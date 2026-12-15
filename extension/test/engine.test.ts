@@ -214,6 +214,8 @@ describe("surprisal channel", () => {
     const j = engineInfo({ run: "v1-j", normalize: "canon-3", surprisal: true, feature_scale: 5 });
     expect(j).toMatchObject({ model: "authentic-v1-j", version: "v1-j/canon3/windowed-max/mlc-q4f16_1-webgpu", threshold: null, surprisal: true });
     expect(() => engineInfo({ run: "x", normalize: "canon-1", surprisal: false })).toThrow();
+    expect([V1F_WEBGPU.poolMask, j.poolMask]).toEqual([false, false]); // builds before the pooling mask run unpadded
+    expect(engineInfo({ run: "v1-j", normalize: "canon-3", surprisal: true, pool_mask: true }).poolMask).toBe(true);
   });
 
 });

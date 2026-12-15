@@ -128,6 +128,7 @@ model = {
     else cfg.get("normalize"),  # canonical.INFERENCE
     "surprisal": True,
     "feature_scale": 5.0,  # train.FEATURE_SCALE
+    "pool_mask": True,  # score_top takes a pooling bias, so the extension pads windows (patch_heads.py)
     "lora": {"layers": sorted(layers), "rank": rank.pop(), "scale": SCALE},
 }
 (out / "authentic-model.json").write_text(json.dumps(model, indent=1) + "\n")
