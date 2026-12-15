@@ -79,7 +79,8 @@ Before you say a change is done, run the checks for what you touched and report 
   AI Text", with no local-server code or 127.0.0.1 access. `extension/test/build.test.ts` checks this. Every
   browser gets the same features; describe them as one extension with a download for each browser.
 - **Versions.** A release bumps the version in `manifest.json`, `package.json` and `package-lock.json` together
-  (a test checks they match).
+  (a test checks they match), and adds an entry for it at the top of `extension/CHANGELOG.md`: what a user would
+  notice, one line each.
 - **Stores.** Never upload to the Chrome Web Store, addons.mozilla.org or Edge Add-ons, and never publish weights: the
   maintainer does both. Store listing text and assets are in `extension/store/`.
 - **Privacy.** The extension sends no text anywhere and keeps only counts (`src/shared/activity.ts`). Don't add

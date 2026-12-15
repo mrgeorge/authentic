@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
-import { article, facebook, github, hackernews, linkedin, linkedinHeaderRow, notion, pickAdapter, reddit, sections, SPLIT_ABOVE, threads, x } from "../src/content/adapters";
+import { article, arxiv, facebook, github, hackernews, linkedin, linkedinHeaderRow, notion, pickAdapter, reddit, sections, SPLIT_ABOVE, threads, x } from "../src/content/adapters";
 import { extract } from "../src/content/text";
 import { countWords, MIN_WORDS } from "../src/shared/settings";
 
@@ -227,6 +227,46 @@ describe("badges in the post's header, after the author's name", () => {
     // a link submission: an empty .toptext is no unit
     d.querySelector(".toptext")!.textContent = "";
     expect(hackernews.find(d).map((u) => u.kind)).toEqual(["hn-comment"]);
+  });
+
+  it("arXiv: each listing entry's abstract, its badge at the end of the title", () => {
+    // a /list/<cat>/new page, checked 2026-12-15 (trimmed): the heading and the metadata lines are not read
+    const entry = (id: string, w: string, n: number) => `<dt><a name="item1">[1]</a>
+        <a href="/abs/${id}" title="Abstract" id="${id}">arXiv:${id}</a> [<a href="/pdf/${id}">pdf</a>, <a href="/format/${id}">other</a>]</dt>
+      <dd><div class="meta"><div class="list-title mathjax"><span class="descriptor">Title:</span> A title for ${w}</div>
+        <div class="list-authors"><a href="/a/ana_1">Ana Author</a>, <a href="/a/ben_1">Ben Author</a></div>
+        <div class="list-comments mathjax"><span class="descriptor">Comments:</span> 15 pages, 4 figures</div>
+        <div class="list-subjects"><span class="descriptor">Subjects:</span> <span class="primary-subject">Astrophysics of Galaxies (astro-ph.GA)</span></div>
+        <p class="mathjax">${words(w, n)} the radius <span class="MathJax_Preview" style="display: none;"></span><span class="MathJax" tabindex="0"><nobr>R1.4</nobr></span><script type="math/tex">R_{1.4}</script> ends.</p></div></dd>`;
+    const d = dom(`<div id="dlpage"><h3>Showing new listings for Tuesday, 15 December 2026</h3><dl id="articles">
+      <h3>New submissions (showing 2 of 2 entries)</h3>${entry("2612.00001", "first", 90)}${entry("2612.00002", "second", 20)}</dl></div>`);
+    expect(pickAdapter(d, "127.0.0.1")).toBe(arxiv);
+    expect(pickAdapter(dom("<p>x</p>"), "arxiv.org")).toBe(arxiv);
+    const units = arxiv.find(d);
+    expect(units.map((u) => u.kind)).toEqual(["arxiv-abstract", "arxiv-abstract"]);
+    const [first] = texts(d, arxiv);
+    expect(first).toBe(`${words("first", 90)} the radius R1.4 ends.`);
+    const spots = units.map((u) => at(u) as Element);
+    expect(spots.every((e) => e.classList.contains("list-title"))).toBe(true);
+    expect(spots.map((e) => e.textContent!.replace("Title:", "").trim())).toEqual(["A title for first", "A title for second"]);
+    // /list/<cat>/recent: the same entries without abstracts, so nothing is read (and no badge on the heading)
+    for (const p of d.querySelectorAll(".meta > p")) p.remove();
+    expect(arxiv.find(d)).toEqual([]);
+  });
+
+  it("arXiv: an abstract page's abstract after its title; other arXiv pages go to the generic reader", () => {
+    const d = dom(`<div id="abs"><div class="dateline">[Submitted on 15 Dec 2026]</div>
+      <h1 class="title mathjax"><span class="descriptor">Title:</span>Identifying Two Branches</h1>
+      <div class="authors"><span class="descriptor">Authors:</span><a href="/a/uno_k_1">Kohki Uno</a></div>
+      <blockquote class="abstract mathjax"><span class="descriptor">Abstract:</span>${words("abstract", 120)}</blockquote>
+      <div class="metatable"><table><tr><td>Comments:</td><td>22 pages</td></tr></table></div></div>`);
+    expect(pickAdapter(d, "127.0.0.1")).toBe(arxiv);
+    expect(texts(d, arxiv)).toEqual([words("abstract", 120)]);
+    expect((at(arxiv.find(d)[0]) as Element).localName).toBe("h1");
+    // an HTML paper view (arxiv.org/html/<id>): no listing or abstract, so the generic article reader
+    const paper = dom(`<article class="ltx_document"><p>${words("paper", 120)}</p></article>`);
+    expect(pickAdapter(paper, "arxiv.org")).toBe(arxiv);
+    expect(arxiv.find(paper).map((u) => u.kind)).toEqual(["article"]);
   });
 
   it("GitHub: after the comment author's name", () => {
