@@ -108,6 +108,9 @@ export class VerifiedCache {
     const cache = await this.cache();
     const r = await cache.match(url);
     if (!r) return false;
+    // Only the header is read, so let the body go: Safari (27.2) never frees the unread body of a cached response,
+    // and every load checks all 30 files, which held 1.1 GB in the page for as long as it lived.
+    await r.body?.cancel().catch(() => {});
     if (r.headers.get(VERIFIED_HEADER) === want.sha256) return true;
     await cache.delete(url);
     return false;
