@@ -249,6 +249,8 @@ async function renderOthers() {
 }
 
 async function main() {
+  // the installed version, to quote in a bug report
+  $("version").textContent = `v${chrome.runtime.getManifest().version}`;
   const s = await getSettings();
   setupActivity(s.activity);
   await setupSites();
