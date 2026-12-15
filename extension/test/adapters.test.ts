@@ -237,6 +237,25 @@ describe("badges in the post's header, after the author's name", () => {
     expect(spot.localName).toBe("strong");
     expect(spot.textContent).toBe("octo");
   });
+
+  it("GitHub: right after the author's name on a React pull request's description", () => {
+    const d = dom(`<div class="card__abc"><h2>Description</h2><div class="header__abc"><div class="identity__abc">
+        <span class="attribution__abc"><span>Created</span> by <span class="actorLogin__x1y2">octo</span>
+        <relative-time>Jul 10</relative-time></span></div></div>
+      <div class="body__abc"><div><div class="markdown-body"><p>${words("desc", 80)}</p></div></div></div></div>`);
+    const spot = at(github.find(d)[0]) as { follow: Element };
+    expect(spot.follow.textContent).toBe("octo");
+  });
+
+  it("GitHub: after the author's name on a React issue page's comment, not its avatar", () => {
+    const d = dom(`<div data-testid="timeline-row-border-1"><div class="Header"><a class="avatarLink" href="/octo"><img alt=""></a>
+        <div class="TitleContainer"><a data-testid="avatar-link" href="/octo">octo</a></div>
+        <a class="HeaderLink" href="#issuecomment-1"><relative-time>3 weeks ago</relative-time></a><span>Member</span></div>
+      <div data-testid="comment-viewer-outer-box-1"><div><div data-testid="markdown-body" class="markdown-body"><p>${words("comment", 80)}</p></div></div></div></div>`);
+    const spot = at(github.find(d)[0]) as Element;
+    expect(spot.textContent).toBe("octo"); // the name's line, not the avatar or the "Member" label
+    expect(spot.querySelector('[data-testid="avatar-link"]')).not.toBeNull();
+  });
 });
 
 describe("Notion-like fixture (Notion adapter)", () => {
@@ -499,11 +518,13 @@ describe("Reddit adapter", () => {
 });
 
 describe("GitHub adapter", () => {
-  it("reads every Markdown body (description, comments, README), not the editor's preview", () => {
+  it("reads every Markdown body (description, comments, README), not the editor's preview or a commit's title", () => {
     const d = dom(`<div data-testid="issue-body"><div data-testid="markdown-body" class="markdown-body"><div class="markdown-body"><p>${words("desc", 80)}</p></div></div></div>
       <div class="timeline-comment"><table><tbody><tr><td class="comment-body markdown-body js-comment-body"><p>${words("comment", 20)}</p></td></tr></tbody></table></div>
       <article class="markdown-body entry-content"><h1>Readme</h1><p>${words("readme", 100)}</p></article>
-      <form><div class="js-preview-body markdown-body"><p>${words("draft", 10)}</p></div></form>`);
+      <form><div class="js-preview-body markdown-body"><p>${words("draft", 10)}</p></div></form>
+      <div><span>added a commit that references this issue</span><div class="commitMessageText">
+        <a class="commitHashLink" href="/o/r/commit/abc"><div class="markdown-body"><p>fix #12</p></div></a></div></div>`);
     expect(pickAdapter(d, "github.com")).toBe(github);
     expect(texts(d, github).map((t) => t.split(/\s/)[0])).toEqual(["desc", "comment", "Readme"]);
   });

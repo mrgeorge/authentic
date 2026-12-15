@@ -3,7 +3,7 @@
 // Each adapter recognizes its site by hostname or by DOM shape, so the synthetic fixture pages (served from
 // 127.0.0.1) exercise the same code as the real sites. Real markup changes often. Checked against the live
 // sites: LinkedIn 2026-11-24 and 2026-12-01; X, Threads, Facebook (logged out) and GitHub 2026-12-02; Hacker News
-// 2026-12-15. Reddit
+// and GitHub issue and pull request pages 2026-12-15. Reddit
 // (its "shreddit" markup) and Notion are untested on the live sites. Substack and Medium need no adapter of
 // their own: the generic article reader reads their posts.
 
@@ -320,16 +320,25 @@ export const reddit: Adapter = {
 // Everything written in Markdown is a .markdown-body (checked 2026-12-02): an issue's or pull request's
 // description, every comment and review comment, discussions, READMEs and release notes. The new React issue
 // pages and the older pull request pages both use it. Each outermost one is a unit; the comment editor's
-// preview is left out.
+// preview is left out, and so is one inside a link: in a timeline row like "added a commit that references this
+// issue", the commit's one-line title is a .markdown-body inside the commit link (checked 2026-12-15). It is a
+// label, not something anyone posted, and its badge could only say "too short", floating over the next row.
 
-const GITHUB_AUTHOR = 'a.author, a[data-testid="issue-body-header-author"]';
+// The author's name link: a.author on the older pages; on the React issue pages, issue-body-header-author for the
+// description and avatar-link for each comment (checked 2026-12-15). Without the last, comment badges floated at
+// the comment's top right instead of following the name as the description's does.
+const GITHUB_AUTHOR = 'a.author, a[data-testid="issue-body-header-author"], a[data-testid="avatar-link"]';
+// A pull request's description (React pages, checked 2026-12-15) heads it "Created by name on date", where the
+// name is a plain span with a hashed class. The chip follows that span, so it reads "name [badge] on date" as the
+// comments do. Every comment, review and review-thread reply on those pages has an avatar-link.
+const GITHUB_PR_AUTHOR = '[class*="actorLogin"]';
 
 export const github: Adapter = {
   name: "github",
   matches: (_doc, hostname) => hostIs(hostname, "github.com"),
   find(doc) {
     const bodies = [...doc.querySelectorAll(".markdown-body")].filter(
-      (b) => !b.closest('form, textarea, .js-preview-body, [data-testid="markdown-editor"]'),
+      (b) => !b.closest('form, textarea, .js-preview-body, [data-testid="markdown-editor"], a'),
     );
     // the badge follows the comment author's name ("name [badge] commented 2 days ago")
     return outermost(bodies).map((b) => ({
@@ -337,8 +346,9 @@ export const github: Adapter = {
       els: [b],
       placement: "above-right",
       inline: () => {
-        const author = headerBefore(b, GITHUB_AUTHOR, 5);
-        return author && author.textContent?.trim() ? lineOf(author, author.parentElement ?? author) : null;
+        const author = headerBefore(b, `${GITHUB_AUTHOR}, ${GITHUB_PR_AUTHOR}`, 5);
+        if (!author?.textContent?.trim()) return null;
+        return author.matches(GITHUB_PR_AUTHOR) ? { follow: author } : lineOf(author, author.parentElement ?? author);
       },
     }));
   },
