@@ -1,9 +1,12 @@
 // Options page: the activity view (what the extension has read, by verdict, over a time window, overall or by
-// site), "always show highlights", and the site switches: the default sites, and every other site.
+// site), the site switches (the default sites, and every other site), and the advanced settings: "always show
+// highlights" and which verdicts get a badge.
 
-import { BUCKETS, SPAN_LABEL, spanStart, summarize, type ActivityEvent, type Bucket, type Span, type Tally } from "../shared/activity";
+import { BUCKETS, bucketOf, SPAN_LABEL, spanStart, summarize, type ActivityEvent, type Bucket, type Span, type Tally } from "../shared/activity";
 import { siteIcon, siteRow, toggle } from "../shared/controls";
-import { ALL_ORIGINS, DEFAULT_SITES, defaultOn, domainKey, getSettings, originsFor, setSettings } from "../shared/settings";
+import { ALL_ORIGINS, DEFAULT_SITES, defaultOn, domainKey, getSettings, originsFor, setSettings, type Settings } from "../shared/settings";
+import type { Verdict } from "../shared/types";
+import { CHIP_LABEL } from "../shared/wording";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -203,10 +206,6 @@ async function setupSites() {
   });
   chrome.permissions.onAdded?.addListener(() => void renderOthers());
   chrome.permissions.onRemoved?.addListener(() => void renderOthers());
-
-  const spans = $<HTMLInputElement>("always-spans");
-  spans.checked = s.alwaysSpans;
-  spans.addEventListener("change", () => void setSettings({ alwaysSpans: spans.checked }));
 }
 
 /** The added sites, each removable, and in the shareable build a way to give back access Chrome no longer has
@@ -248,12 +247,51 @@ async function renderOthers() {
       : "Or add sites one at a time. You can also add one from the popup while you're on it.";
 }
 
+// ---------------------------------------------------------------------------------------------- advanced
+
+/** The verdicts in the order the activity view lists them, named as their badges are on the page. */
+const VERDICTS = Object.keys(CHIP_LABEL) as Verdict[];
+
+function setupAdvanced(s: Settings) {
+  const spans = $<HTMLInputElement>("always-spans");
+  spans.checked = s.alwaysSpans;
+  spans.addEventListener("change", () => void setSettings({ alwaysSpans: spans.checked }));
+
+  const boxes = VERDICTS.map((v) => {
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = !s.hiddenVerdicts.includes(v);
+    box.dataset.verdict = v;
+    box.addEventListener("change", async () => {
+      const hidden = new Set((await getSettings()).hiddenVerdicts);
+      if (box.checked) hidden.delete(v);
+      else hidden.add(v);
+      // kept in the list's order, so the stored value doesn't depend on the order of the clicks
+      await setSettings({ hiddenVerdicts: VERDICTS.filter((x) => hidden.has(x)) });
+    });
+    const row = el("label", "check");
+    row.append(box, el("i", `sw b-${bucketOf(v)}`), CHIP_LABEL[v]);
+    return row;
+  });
+  $("verdicts").replaceChildren(...boxes);
+  const note = () => {
+    const shown = boxes.filter((r) => r.querySelector("input")!.checked).length;
+    $("verdicts-note").textContent =
+      (shown ? "" : "No badges will show, though texts are still read. ") +
+      "A text whose verdict is unticked gets no badge and no highlights. It is still scored and counted in " +
+      "Activity. Badges for texts being scored, and for errors, always show.";
+  };
+  for (const r of boxes) r.querySelector("input")!.addEventListener("change", note);
+  note();
+}
+
 async function main() {
   // the installed version, to quote in a bug report
   $("version").textContent = `v${chrome.runtime.getManifest().version}`;
   const s = await getSettings();
   setupActivity(s.activity);
   await setupSites();
+  setupAdvanced(s);
   await renderActivity();
 }
 

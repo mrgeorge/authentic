@@ -1,6 +1,7 @@
 // Settings, in chrome.storage.local. Nothing here ever leaves the machine.
 
 import sites from "./sites.json";
+import type { Verdict } from "./types";
 
 export const DEFAULT_PORT = 8787;
 export const MIN_WORDS = 75; // the server's rule; units under it are never sent
@@ -24,6 +25,10 @@ export interface Settings {
   sites: Record<string, boolean>; // hostname (or a default site, for all its subdomains) -> on/off, overriding the default
   allSites: boolean; // every site without an adapter: read the article, or else the prose passages on screen
   alwaysSpans: boolean; // highlight spans as soon as a text is scored, without clicking its badge
+  /** Verdicts whose badges (and highlights) aren't drawn; the text is still scored and counted. A list of the
+   * hidden ones rather than a map of all five: getSettings merges only the top level, so a verdict added later
+   * is shown without a migration. */
+  hiddenVerdicts: Verdict[];
   activity: boolean; // keep counts of what was scored (src/shared/activity.ts), on this machine only
 }
 
@@ -34,6 +39,7 @@ export const DEFAULTS: Settings = {
   sites: {},
   allSites: false,
   alwaysSpans: false,
+  hiddenVerdicts: [],
   activity: true,
 };
 

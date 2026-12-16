@@ -65,6 +65,9 @@ td.num, th.num { text-align: right; }
 .add input { flex: 1; font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
   background: transparent; color: var(--fg); }
 .add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.verdicts { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.verdicts .check { padding: 3px 0; }
+.verdicts .sw { width: 12px; height: 12px; border-radius: 3px; }
 button:disabled, input:disabled { cursor: default; }
 button:disabled:hover { background: transparent; }
 

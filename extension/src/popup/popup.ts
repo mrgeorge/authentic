@@ -207,9 +207,6 @@ async function main() {
   chrome.permissions.onAdded?.addListener(refresh);
   chrome.permissions.onRemoved?.addListener(refresh);
 
-  const spans = $<HTMLInputElement>("always-spans");
-  spans.checked = settings.alwaysSpans;
-  spans.addEventListener("change", () => void setSettings({ alwaysSpans: spans.checked }));
   $("options").addEventListener("click", (e) => {
     e.preventDefault();
     void chrome.runtime.openOptionsPage();

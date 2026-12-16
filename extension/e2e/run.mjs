@@ -438,6 +438,39 @@ await check("with 'always show highlights', spans are drawn without a click, and
   await p.close();
 });
 
+console.log("show badges for");
+await check("an unticked verdict gets no badge and no highlights, and comes back when ticked again", async () => {
+  // the options page writes the setting: untick "Reads as human" there
+  const opts = await context.newPage();
+  await opts.goto(`chrome-extension://${extId}/options.html`);
+  await opts.locator('#verdicts input[data-verdict="human"]').uncheck();
+  await sleep(200);
+  const stored = await worker.evaluate(() => chrome.storage.local.get("settings").then((r) => r.settings.hiddenVerdicts));
+  assert.deepEqual(stored, ["human"]);
+  await opts.close();
+
+  const on = { port: PROXY, sites: { "127.0.0.1": true }, alwaysSpans: true };
+  await setSettings(on);
+  const p = await open("feed.html");
+  await waitCount(done(p), (n) => n >= 2, "done badges");
+  await sleep(500);
+  const before = await done(p).count();
+  const v = (await done(p).first().getAttribute("class")).split(/\s+/).find((c) => ["ai", "mixed", "unsure", "human"].includes(c));
+  const ofV = await badges(p, `.${v}`).count();
+  await setSettings({ ...on, hiddenVerdicts: [v] });
+  await waitCount(badges(p, `.${v}`), (n) => n === 0, `no '${v}' badges`, 3000);
+  assert.equal(await done(p).count(), before - ofV, "other verdicts' badges stayed");
+  // every scored verdict hidden: no badges, and no highlights though "always show highlights" is on
+  await setSettings({ ...on, hiddenVerdicts: ["ai", "mixed", "unsure", "human"] });
+  await waitCount(done(p), (n) => n === 0, "no done badges", 3000);
+  await sleep(200);
+  assert.deepEqual(Object.values(await highlightState(p)).flat(), []);
+  await setSettings(on);
+  await waitCount(done(p), (n) => n === before, "badges back", 3000);
+  await p.close();
+  await setSettings({ port: PROXY, sites: { "127.0.0.1": true } });
+});
+
 console.log("activity view");
 await check("the options page counts what was read, overall and by site", async () => {
   await sleep(1300);
