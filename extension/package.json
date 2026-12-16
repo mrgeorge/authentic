@@ -15,7 +15,9 @@
     "package:firefox": "AUTHENTIC_BROWSER=firefox node build.mjs --zip",
     "package:edge": "AUTHENTIC_BROWSER=edge node build.mjs --zip",
     "package:safari": "AUTHENTIC_BROWSER=safari node build.mjs --zip",
-    "source": "node scripts/source-archive.mjs"
+    "source": "node scripts/source-archive.mjs",
+    "release": "node scripts/release.mjs",
+    "stores": "node scripts/stores.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
