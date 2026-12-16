@@ -382,8 +382,19 @@ so the weights are downloaded again. With Xcode, `xcrun safari-web-extension-con
 project. `npm run package:safari` also packs the folder as `release/authentic-safari-<version>.zip`.
 
 In testing (Safari 27.2 on an M4 Pro), it scored like Chrome, and its memory stayed flat at about 2.5 GB over
-114 texts. It is about three times slower than Chrome, and loading the model briefly takes the page past 4 GB, which
-WebKit allowed on that Mac. Untested: Macs with less memory, iPhone and iPad, and a packaged app.
+114 texts. It is about three times slower than Chrome. The page's memory while loading, measured with `footprint`
+once a second in a fresh page:
+
+- **From the cache:** a peak of 1.75–1.86 GB, settling at 1.55 GB (1.42 GB of it the model on the GPU). With
+  tvmjs's own loader it was 6.4–6.8 GB, 4.2–4.4 GB of that discarded copies of the weights (ArrayBuffers), so
+  the engine loads the weights with its own (`src/engine/load.ts`).
+- **The first load,** which downloads the weights: a peak of 3.0 GB (3.9 GB with tvmjs's loader). The download
+  holds each file whole in memory to check its SHA-256, and Safari can leave those 1.1 GB of buffers uncollected
+  for a while after the load.
+
+A known problem: in a test on 16 December 2026, texts longer than one window (512 tokens) crashed Safari's GPU
+process ("map async was not successful"), with either loader; shorter texts scored as in the earlier test. Untested:
+Macs with less memory, iPhone and iPad, and a packaged app.
 
 ## What you'll see
 
