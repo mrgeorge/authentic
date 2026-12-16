@@ -160,7 +160,8 @@ model" with a bar that fills, and the popup has a bar too (`watchLoad` in `src/b
   256, 384 or 512 tokens, with the padding masked out of the pooling, so tvmjs reuses its GPU buffers instead of
   allocating new ones for each window length (`src/engine/pad.ts`, `tools/mlc/README.md` section 5). Older
   builds run each window at its own length. Padding costs speed (about 20% in Chrome), so it is meant for Safari,
-  where memory runs out without it; the published Chrome and Firefox builds leave it off.
+  where memory runs out without it ("Safari", below): the Safari build always pads, and the published Chrome, Firefox
+  and Edge builds leave it off.
 - **Which run, and its bands.** The weights folder's `authentic-model.json` (`tools/mlc/README.md`, section 5)
   names the run and its text form, and holds its verdict rules:
   - **Calibrated bands (v1-j).** These are the server's rules, fitted on this build's own 4-bit scores by
@@ -352,6 +353,36 @@ cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .was
 That builds `dist-edge/` and packs it as `release/authentic-edge-<version>.zip`, about 1.2 MB, the file to upload in
 Microsoft Partner Center. It warns if the zip is over 35 MB. `store/edge/listing.md` has the listing's fields, the
 certification notes and the privacy policy's Edge paragraph. Publishing on Edge Add-ons is free.
+
+## Safari
+
+An experimental build for Safari 26 and later on macOS. It isn't published anywhere: Safari takes extensions only
+inside a macOS app, made and signed with Xcode.
+
+```bash
+cd extension && AUTHENTIC_BROWSER=safari AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<padded model .wasm> npm run build
+```
+
+It is the Firefox build ("Firefox", above) with two differences:
+
+- **Same shape as Firefox's.** Manifest V2, the engine in a persistent background page, the `browser` namespace, and
+  the weights downloaded from Hugging Face on first use. Safari offers the 10 storage buffers tvmjs asks for, so
+  tvmjs is left as it is.
+- **Always padded.** WebKit kills an extension page that stays above 4 GB. Without fixed window lengths, the
+  engine's GPU memory grows with every new window length, because Safari keeps destroyed buffers until a garbage
+  collection that may not come in time. So `__PAD__` (`src/shared/flavor.d.ts`) turns padding on whatever
+  `authentic-model.json` says. `AUTHENTIC_MLC_WASM` must be a wasm compiled with the pooling bias
+  (`tools/mlc/README.md`, "Fixed window lengths"), and the build refuses one without it.
+
+That builds `dist-safari/`. To try it without Xcode, open Safari's Settings › Advanced, turn on "Show features for
+web developers", then in Settings › Developer click **Add Temporary Extension…** and choose the folder. Safari
+removes a temporary extension when it quits or after 24 hours, and reloading it from Settings deletes its storage,
+so the weights are downloaded again. With Xcode, `xcrun safari-web-extension-converter dist-safari` makes the app
+project. `npm run package:safari` also packs the folder as `release/authentic-safari-<version>.zip`.
+
+In testing (Safari 27.2 on an M4 Pro), it scored like Chrome, and its memory stayed flat at about 2.5 GB over
+114 texts. It is about three times slower than Chrome, and loading the model briefly takes the page past 4 GB, which
+WebKit allowed on that Mac. Untested: Macs with less memory, iPhone and iPad, and a packaged app.
 
 ## What you'll see
 
