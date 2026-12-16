@@ -72,10 +72,10 @@ Before you say a change is done, run the checks for what you touched and report 
 
 ## The extension
 
-- **Four builds** from `extension/build.mjs`: the dev build (`npm run build`: can score through the local server,
+- **Five builds** from `extension/build.mjs`: the dev build (`npm run build`: can score through the local server,
   titled "(dev)"), the Chrome store build (`AUTHENTIC_FLAVOR=share`, `npm run package`), the Firefox build
-  (`AUTHENTIC_BROWSER=firefox`, `npm run package:firefox`) and the Edge build (`AUTHENTIC_BROWSER=edge`,
-  `npm run package:edge`). The store builds run the in-browser engine only, under the store name "Authentic: Detect
+  (`AUTHENTIC_BROWSER=firefox`, `npm run package:firefox`), the Edge build (`AUTHENTIC_BROWSER=edge`,
+  `npm run package:edge`) and an experimental, unpublished Safari build (`AUTHENTIC_BROWSER=safari`, always padded). The store builds run the in-browser engine only, under the store name "Authentic: Detect
   AI Text", with no local-server code or 127.0.0.1 access. `extension/test/build.test.ts` checks this. Every
   browser gets the same features; describe them as one extension with a download for each browser.
 - **Versions.** A release bumps the version in `manifest.json`, `package.json` and `package-lock.json` together

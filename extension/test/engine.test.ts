@@ -216,6 +216,9 @@ describe("surprisal channel", () => {
     expect(() => engineInfo({ run: "x", normalize: "canon-1", surprisal: false })).toThrow();
     expect([V1F_WEBGPU.poolMask, j.poolMask]).toEqual([false, false]); // builds before the pooling mask run unpadded
     expect(engineInfo({ run: "v1-j", normalize: "canon-3", surprisal: true, pool_mask: true }).poolMask).toBe(true);
+    // the Safari build pads whatever the file says; other builds follow it
+    expect(engineInfo({ run: "v1-j", normalize: "canon-3", surprisal: true }).poolMask).toBe(false);
+    expect(engineInfo({ run: "v1-j", normalize: "canon-3", surprisal: true }, true).poolMask).toBe(true);
   });
 
 });

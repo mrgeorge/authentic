@@ -113,8 +113,9 @@ export const V1F_WEBGPU: EngineInfo = {
   poolMask: false,
 };
 
-/** What a build's weights folder says about itself; v1-f's builds predate the file. */
-export function engineInfo(m: AuthenticModel | null): EngineInfo {
+/** What a build's weights folder says about itself; v1-f's builds predate the file. `pad` forces fixed-length windows
+ * (the Safari build, whose wasm build.mjs checks for the pooling bias) whatever the file says. */
+export function engineInfo(m: AuthenticModel | null, pad = __PAD__): EngineInfo {
   if (!m) return V1F_WEBGPU;
   if (m.normalize !== "canon-3") throw new Error(`${m.run} reads ${m.normalize}; this engine implements canon-3`);
   return {
@@ -125,7 +126,7 @@ export function engineInfo(m: AuthenticModel | null): EngineInfo {
     bands: m.calibration ? readBands(m.calibration, m.run) : null,
     surprisal: !!m.surprisal,
     featureScale: m.feature_scale ?? 5,
-    poolMask: !!m.pool_mask,
+    poolMask: pad || !!m.pool_mask,
   };
 }
 

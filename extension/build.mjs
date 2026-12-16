@@ -28,6 +28,15 @@
 // downloading them on first use. Edge Add-ons publishes no package limit, but its upload page is
 // reported to fail above about 35 MB, far below the 1.1 GB of weights. It needs AUTHENTIC_TVMJS and
 // AUTHENTIC_MLC_WASM only. --zip packs it as release/authentic-edge-<version>.zip, the file to upload to Edge Add-ons.
+//
+// AUTHENTIC_BROWSER=safari makes an experimental build for Safari 26 and later, into dist-safari/ by default (README,
+// "Safari"): the Firefox build's Manifest V2 shape, with the engine in a persistent background page and the weights
+// downloaded on first use, but always padded. Safari's WebKit kills an extension page over 4 GB, and only fixed
+// window lengths keep the engine's GPU memory flat there (src/engine/pad.ts), so AUTHENTIC_MLC_WASM must be a wasm
+// compiled with the pooling bias (tools/mlc/README.md, "Fixed window lengths"), and the build checks that it is.
+// Other builds pad only when the downloaded authentic-model.json says so, which the published one doesn't, since
+// padding costs Chrome about 20%. Safari ships an extension inside a macOS app: the folder is the input to Xcode's
+// safari-web-extension-converter, or to Safari's Settings > Developer > Add Temporary Extension for testing.
 import { execFileSync } from "node:child_process";
 import { build, context } from "esbuild";
 import { cpSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -35,14 +44,19 @@ import { join, resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
 const browser = process.env.AUTHENTIC_BROWSER || "chrome";
-if (!["chrome", "firefox", "edge"].includes(browser)) throw new Error(`unknown AUTHENTIC_BROWSER ${browser}`);
+if (!["chrome", "firefox", "edge", "safari"].includes(browser)) throw new Error(`unknown AUTHENTIC_BROWSER ${browser}`);
 const firefox = browser === "firefox";
 const edge = browser === "edge";
-// Firefox and Edge download the weights on first use instead of carrying them (src/engine/weights.ts)
-const download = firefox || edge;
-const BROWSER_NAME = { chrome: "Chrome", firefox: "Firefox", edge: "Microsoft Edge" }[browser];
+const safari = browser === "safari";
+// Firefox and Safari: Manifest V2, the engine in a persistent background page, the `browser` namespace
+const mv2 = firefox || safari;
+// Firefox, Edge and Safari download the weights on first use instead of carrying them (src/engine/weights.ts)
+const download = firefox || edge || safari;
+// Safari always pads its windows to fixed lengths (src/engine/pad.ts), whatever authentic-model.json says
+const pad = safari;
+const BROWSER_NAME = { chrome: "Chrome", firefox: "Firefox", edge: "Microsoft Edge", safari: "Safari" }[browser];
 if (process.env.AUTHENTIC_FLAVOR && process.env.AUTHENTIC_FLAVOR !== "share") throw new Error(`unknown AUTHENTIC_FLAVOR ${process.env.AUTHENTIC_FLAVOR}`);
-// Firefox and Edge get only the in-browser engine, like the Chrome store build: no local-server option
+// Firefox, Edge and Safari get only the in-browser engine, like the Chrome store build: no local-server option
 const share = process.env.AUTHENTIC_FLAVOR === "share" || browser !== "chrome";
 const dist = process.env.AUTHENTIC_DIST || (browser !== "chrome" ? `dist-${browser}` : share ? "dist-share" : "dist");
 const { AUTHENTIC_TVMJS: tvmjs, AUTHENTIC_MLC_WASM: wasm } = process.env;
@@ -59,7 +73,7 @@ mkdirSync(`${dist}/engine`, { recursive: true });
 for (const f of ["src/popup/popup.html", "src/popup/popup.css", "src/options/options.html", "src/options/options.css", "src/shared/controls.css"]) {
   cpSync(f, `${dist}/${f.split("/").pop()}`);
 }
-if (firefox) cpSync("src/background/background.html", `${dist}/background.html`);
+if (mv2) cpSync("src/background/background.html", `${dist}/background.html`);
 else cpSync("src/offscreen/offscreen.html", `${dist}/offscreen.html`);
 cpSync("icons", `${dist}/icons`, { recursive: true });
 const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
@@ -89,7 +103,9 @@ if (share) {
   if (popup.includes("<!-- dev")) throw new Error("popup.html: unmatched <!-- dev --> marker");
   writeFileSync(`${dist}/popup.html`, popup);
 }
-if (firefox) toFirefox(manifest);
+if (mv2) toManifestV2(manifest);
+if (firefox) forGecko(manifest);
+if (safari) manifest.browser_specific_settings = { safari: { strict_min_version: "26.0" } }; // WebGPU from Safari 26
 writeFileSync(`${dist}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
 
 /**
@@ -109,9 +125,9 @@ function forFirefox(js) {
   return js.replace(asked, adapted);
 }
 
-/** The Chrome manifest as a Firefox Manifest V2 one. V2, because only V2 lets the background page stay loaded, and
- * the engine in it holds the model in GPU memory (a V3 background page is unloaded when idle). */
-function toFirefox(m) {
+/** The Chrome manifest as a Manifest V2 one, for Firefox and Safari. V2, because only V2 lets the background page stay
+ * loaded, and the engine in it holds the model in GPU memory (a V3 background page is unloaded when idle). */
+function toManifestV2(m) {
   m.manifest_version = 2;
   m.permissions = [...m.permissions.filter((p) => p !== "offscreen"), ...(m.host_permissions ?? [])];
   delete m.host_permissions;
@@ -123,6 +139,9 @@ function toFirefox(m) {
   m.browser_action = m.action;
   delete m.action;
   delete m.minimum_chrome_version;
+}
+
+function forGecko(m) {
   // WebGPU is on by default in Firefox 141 on Windows and 145 on Apple Silicon Macs; 142, since Firefox for Android
   // takes data_collection_permissions from 142 (web-ext lint warns otherwise), though the add-on is desktop only
   // and no data leaves the browser (the model runs in it; the weights' download sends nothing of the user's), so
@@ -142,6 +161,10 @@ const engine = { tvmjs: false, wasm: false, weights: false };
 if (tvmjs && firefox) writeFileSync(`${dist}/engine/tvmjs.bundle.js`, forFirefox(readFileSync(realpathSync(tvmjs), "utf8"))), (engine.tvmjs = true);
 else if (tvmjs) cpSync(realpathSync(tvmjs), `${dist}/engine/tvmjs.bundle.js`), (engine.tvmjs = true);
 else writeFileSync(`${dist}/engine/tvmjs.bundle.js`, 'console.error("built without AUTHENTIC_TVMJS");\n');
+if (wasm && pad && !readFileSync(realpathSync(wasm)).includes("pool_bias")) {
+  // a wasm without the pooling bias would be called with an argument it doesn't take
+  throw new Error(`AUTHENTIC_MLC_WASM: the ${BROWSER_NAME} build pads its windows, so it needs a wasm compiled with pool_mask (tools/mlc/README.md)`);
+}
 if (wasm) cpSync(realpathSync(wasm), `${dist}/engine/model.wasm`), (engine.wasm = true);
 if (weights) {
   mkdirSync(`${dist}/engine/weights`);
@@ -160,7 +183,7 @@ console.log(
   `in-browser engine: ${Object.entries(engine).map(([k, v]) => `${k} ${v ? "yes" : download && k === "weights" ? "downloaded on first use" : "no"}`).join(", ")}`,
 );
 
-/** In the Firefox build, the engine runs in the background page instead of an offscreen document. */
+/** In the Firefox and Safari builds, the engine runs in the background page instead of an offscreen document. */
 const engineInline = {
   name: "engine-inline",
   setup(b) {
@@ -174,21 +197,22 @@ const options = {
     background: "src/background/main.ts",
     popup: "src/popup/popup.ts",
     options: "src/options/options.ts",
-    ...(firefox ? {} : { offscreen: "src/offscreen/main.ts" }),
+    ...(mv2 ? {} : { offscreen: "src/offscreen/main.ts" }),
   },
   bundle: true,
   outdir: dist,
   format: "iife",
-  target: firefox ? "firefox141" : "chrome120",
+  target: firefox ? "firefox141" : safari ? "safari26" : "chrome120",
   sourcemap: "inline",
   logLevel: "info",
   define: {
     __SHARE__: String(share),
     __FIREFOX__: String(firefox),
     __DOWNLOAD__: String(download),
-    ...(firefox ? { chrome: "browser" } : {}),
+    __PAD__: String(pad),
+    ...(mv2 ? { chrome: "browser" } : {}),
   },
-  plugins: firefox ? [engineInline] : [],
+  plugins: mv2 ? [engineInline] : [],
   // the share build folds the dev-only branches away (no server code ships), keeping names readable for review
   ...(share ? { minifySyntax: true, sourcemap: false } : {}),
 };

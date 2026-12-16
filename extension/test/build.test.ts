@@ -1,7 +1,7 @@
 // @vitest-environment node
-// The Firefox and Edge builds (build.mjs, AUTHENTIC_BROWSER=firefox or edge) with stand-in engine files: their
-// manifests, and packages without weights that download them from the pinned commit. The Chrome store build beside
-// them keeps its own.
+// The Firefox, Edge and Safari builds (build.mjs, AUTHENTIC_BROWSER=firefox, edge or safari) with stand-in engine
+// files: their manifests, and packages without weights that download them from the pinned commit. The Chrome store
+// build beside them keeps its own.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,6 +25,8 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), "authentic-build-"));
   writeFileSync(join(tmp, "tvmjs.bundle.js"), "var tvmjs = {};\nconst requiredMaxStorageBuffersPerShaderStage = 10;\n");
   writeFileSync(join(tmp, "model.wasm"), "\0asm");
+  // a padded wasm names its pooling bias (tools/mlc/patch_heads.py), which the Safari build checks for
+  writeFileSync(join(tmp, "model-pad.wasm"), "\0asm pool_bias");
   mkdirSync(join(tmp, "weights"));
   writeFileSync(join(tmp, "weights", "tensor-cache.json"), '{"records":[]}');
   const engine = { AUTHENTIC_TVMJS: join(tmp, "tvmjs.bundle.js"), AUTHENTIC_MLC_WASM: join(tmp, "model.wasm") };
@@ -32,6 +34,7 @@ beforeAll(() => {
   build({ ...engine, AUTHENTIC_MLC_WEIGHTS: join(tmp, "weights"), AUTHENTIC_BROWSER: "firefox", AUTHENTIC_DIST: join(tmp, "firefox") });
   build({ ...engine, AUTHENTIC_MLC_WEIGHTS: join(tmp, "weights"), AUTHENTIC_BROWSER: "edge", AUTHENTIC_DIST: join(tmp, "edge") });
   build({ ...engine, AUTHENTIC_MLC_WEIGHTS: join(tmp, "weights"), AUTHENTIC_FLAVOR: "share", AUTHENTIC_DIST: join(tmp, "share") });
+  build({ ...engine, AUTHENTIC_MLC_WASM: join(tmp, "model-pad.wasm"), AUTHENTIC_BROWSER: "safari", AUTHENTIC_DIST: join(tmp, "safari") });
 }, 60_000);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -79,11 +82,37 @@ describe("the Edge build", () => {
 
 });
 
-// Firefox and Edge carry the engine but not the weights, which the offscreen document (Edge) or the background page
-// (Firefox) downloads from the pinned commit on first use.
+describe("the Safari build", () => {
+  it("is the Firefox build's Manifest V2, without Firefox's settings", () => {
+    const dir = join(tmp, "safari");
+    const m = manifest(dir);
+    expect(m.manifest_version).toBe(2);
+    expect(m.permissions).toEqual(["storage", "activeTab", "scripting", "unlimitedStorage"]);
+    expect(m.optional_permissions).toEqual(["https://*/*", "http://*/*"]);
+    expect(m.background).toEqual({ page: "background.html", persistent: true });
+    expect(m.browser_specific_settings).toEqual({ safari: { strict_min_version: "26.0" } });
+    expect(existsSync(join(dir, "offscreen.html"))).toBe(false);
+    // Safari offers the storage buffers tvmjs asks for, so its tvmjs is Chrome's, unchanged
+    expect(readFileSync(join(dir, "engine", "tvmjs.bundle.js"), "utf8")).toBe(readFileSync(join(tmp, "share", "engine", "tvmjs.bundle.js"), "utf8"));
+  });
+
+  it("always pads, and refuses a wasm compiled without the pooling bias", () => {
+    // __PAD__ folds to true as engineInfo's default (src/engine/score.ts), so pool_mask no longer decides
+    const padded = /engineInfo\(m, pad = (true|!0)\)/;
+    expect(readFileSync(join(tmp, "safari", "background.js"), "utf8")).toMatch(padded);
+    expect(readFileSync(join(tmp, "firefox", "background.js"), "utf8")).not.toMatch(padded);
+    expect(readFileSync(join(tmp, "firefox", "background.js"), "utf8")).toMatch(/engineInfo\(m, pad = (false|!1)\)/);
+    const engine = { AUTHENTIC_TVMJS: join(tmp, "tvmjs.bundle.js"), AUTHENTIC_MLC_WASM: join(tmp, "model.wasm") };
+    expect(() => build({ ...engine, AUTHENTIC_BROWSER: "safari", AUTHENTIC_DIST: join(tmp, "safari-unpadded") })).toThrow(/compiled with pool_mask/);
+  });
+});
+
+// Firefox, Edge and Safari carry the engine but not the weights, which the offscreen document (Edge) or the background
+// page (Firefox, Safari) downloads from the pinned commit on first use.
 describe.each([
   ["firefox", "background.js"],
   ["edge", "offscreen.js"],
+  ["safari", "background.js"],
 ])("the %s build", (flavor, engineHost) => {
   it("carries the engine but no weights, and loads them from the pinned commit", () => {
     const dir = join(tmp, flavor);
@@ -113,7 +142,7 @@ describe("the Chrome store build", () => {
 
 // The store builds run the in-browser engine only, under the store's name: no dev title, no local-server backend
 // or its 127.0.0.1 access, and no dev-only controls in the popup.
-describe.each(["share", "firefox", "edge"])("the %s store build", (flavor) => {
+describe.each(["share", "firefox", "edge", "safari"])("the %s store build", (flavor) => {
   it("has the store name and no local-server code", () => {
     const dir = join(tmp, flavor);
     const m = manifest(dir);
@@ -131,9 +160,10 @@ describe.each(["share", "firefox", "edge"])("the %s store build", (flavor) => {
   // ported extension that says Chrome), apart from the gpu pages a Linux user is pointed to
   it("names no browser", () => {
     const dir = join(tmp, flavor);
-    expect(JSON.stringify(manifest(dir))).not.toMatch(/Chrome|Firefox|Edge/);
+    // the Safari manifest's browser_specific_settings key is "safari", lower case
+    expect(JSON.stringify(manifest(dir))).not.toMatch(/Chrome|Firefox|Edge|Safari/);
     for (const f of readdirSync(dir).filter((f) => /\.(js|html)$/.test(f))) {
-      expect(shown(f, readFileSync(join(dir, f), "utf8")).replace("(edge://gpu in Edge)", ""), f).not.toMatch(/\b(Chrome|Firefox|Edge)\b/);
+      expect(shown(f, readFileSync(join(dir, f), "utf8")).replace("(edge://gpu in Edge)", ""), f).not.toMatch(/\b(Chrome|Firefox|Edge|Safari)\b/);
     }
   });
 });
