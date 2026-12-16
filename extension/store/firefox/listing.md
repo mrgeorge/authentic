@@ -21,7 +21,7 @@ Authentic: Detect AI Text
 
 ## URL
 
-`authentic` (https://addons.mozilla.org/firefox/addon/authentic/); if it is taken, `authentic-detect-ai-text`.
+`authentic-detect-ai-text`: https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/ (`authentic` was taken).
 
 ## Summary
 
