@@ -13,6 +13,9 @@ committed, not when a store published it.
 
 ## Pending next release
 
+- **No badges on calendar events.** Google Calendar and similar web apps no longer get badges beside their event
+  chips. The text of a clickable control (a button, link, menu item or tab, however the page builds it) is a
+  label, not something to score.
 - **Choose which badges show.** A new "Show badges for" list in the options page lets you untick any verdict, for
   instance "Reads as human", "Unclear" and "Too short to tell" to see only the AI ones. Those texts are still
   scored and counted in Activity; they just get no badge and no highlights. All verdicts show by default.

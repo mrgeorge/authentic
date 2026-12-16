@@ -78,7 +78,8 @@ You need Node 22+ (`brew install node`) and the repo's Python env (`uv`).
    sites" in the options page (a domain covers its subdomains), or for every site at once ("All others", in the options page or the popup, which
    greys out the list it covers). There, a page with an `<article>` is read as that article. Any other
    page (a forum, a Q&A page, docs, Wikipedia) is read as **passages**: runs of nearby text of about 180 words,
-   each scored as it scrolls near and rescanned when scrolling stops. Teaser cards and link lists are left out.
+   each scored as it scrolls near and rescanned when scrolling stops. Teaser cards, link lists and the text of
+   clickable controls (buttons, links, menu items and tabs, such as Google Calendar's event chips) are left out.
 
    Hacker News (news.ycombinator.com) is off until you switch it on too, but it has an adapter of its own: a
    submission's text (Ask HN, Show HN) gets its chip after the title, and each comment its chip at the end of

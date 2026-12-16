@@ -358,6 +358,22 @@ describe("article fixture (generic reader)", () => {
     expect(article.find(d)).toEqual([]);
   });
 
+  it("gives a calendar's event chips no passages: their text is a control's label", () => {
+    // Google Calendar's week view (2026-12-16): each chip a <div role="button"> with its title hidden from screen
+    // readers and a longer description for them in a span clipped to 1px.
+    const chip = (i: number) =>
+      `<div role="gridcell"><div role="presentation"><div role="button" tabindex="0">` +
+      `<span aria-hidden="true"><span>Event ${i}</span></span>` +
+      `<span class="sr">All day, Event ${i}, Calendar: Family, Accepted, December 21, 2026 to December 26, 2026, ` +
+      `location not set, no description</span></div></div></div>`;
+    const d = new JSDOM(`<div role="main"><div role="grid"><div role="row">${[1, 2, 3, 4, 5, 6].map(chip).join("")}` +
+      `</div></div></div>`).window.document;
+    expect(article.find(d)).toEqual([]);
+    // the same descriptions in plain divs would be read: it is the role that leaves them out
+    const plain = new JSDOM(d.body.innerHTML.replaceAll('role="button"', "")).window.document;
+    expect(article.find(plain)).not.toEqual([]);
+  });
+
   it("reads forum comments whose first paragraph is bare text", () => {
     const c = (w: string) => `<tr><td><span class="commtext">${(w + " ").repeat(50)}<p>${(w + "2 ").repeat(40)}</p></span></td></tr>`;
     const d = new JSDOM(`<table>${c("first")}${c("second")}</table>`).window.document;
