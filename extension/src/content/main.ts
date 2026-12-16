@@ -327,7 +327,7 @@ class Labeller {
       id: u.id,
       els: u.cand.els,
       text: u.ex.text,
-      firstText: u.ex.segments[0]?.node,
+      texts: u.ex.segments.map((s) => s.node),
       placement: u.cand.placement,
       inline: u.cand.inline,
       state: u.state,

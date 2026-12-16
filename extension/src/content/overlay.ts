@@ -38,7 +38,7 @@ export interface BadgeModel {
   id: number;
   els: Element[];
   text: string; // the unit's text as sent, for the mix in the card
-  firstText?: Text; // the unit's first line of text: floating badges line up with it
+  texts?: Text[]; // the unit's text nodes in order: floating badges line up with its first line
   placement: Placement;
   inline?: () => Inline | null;
   state: "pending" | "done" | "error" | "short";
@@ -177,6 +177,15 @@ interface View {
   card: HTMLElement;
   chip: HTMLElement | null; // the inline host, when the badge sits in the page
   visible: boolean;
+  spot?: { key: string; dy: number | null }; // a right-gutter badge's place in the text, when the margin has no room
+}
+
+/** A line of text, or part of one, in viewport coordinates. */
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 export class Overlay {
@@ -249,6 +258,7 @@ export class Overlay {
       this.place(v);
     }
     v.model = model;
+    v.spot = undefined; // its text may have changed
     this.layer.classList.toggle("dark", pageIsDark(model.els[0]));
     this.renderBadge(v);
     this.renderCard(v);
@@ -515,14 +525,15 @@ export class Overlay {
       const w = v.badge.offsetWidth, h = v.badge.offsetHeight;
       const bottom = clip.bottom - 8;
       const textTop = this.textTop(v.model) ?? rect.top;
-      let x = v.model.placement === "right-gutter" && rect.right + 12 + w <= W - 8 ? rect.right + 12 : rect.right - w;
-      x = clamp(x, 8, W - w - 8);
+      const gutter = v.model.placement === "right-gutter";
+      const margin = gutter && rect.right + 12 + w <= W - 8;
+      const x = clamp(margin ? rect.right + 12 : rect.right - w, 8, W - w - 8);
+      // right-gutter: beside the first line in the right margin, or, with no room there, at the right edge of the
+      // text where no line runs under it. above-right: above the first line.
+      const want = margin ? textTop : gutter ? (this.spot(v, rect, x, w, h) ?? textTop) : textTop - h - 4;
       // Pinned to the top while its text scrolls past, but below the page's own header bar when one is fixed there.
       const top = this.headerBottom(v.model.els[0], x + w / 2, clip.top) + 8;
-      let y = v.model.placement === "right-gutter"
-        ? clamp(textTop, top, rect.bottom - h)
-        : clamp(textTop - h - 4, top, rect.bottom - h);
-      y = Math.min(y, bottom - h);
+      const y = Math.min(clamp(want, top, rect.bottom - h), bottom - h);
       v.badge.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (v.model.expanded && v.model.result) this.placeCard(v, new DOMRect(x, y, w, h), W, H, top);
     }
@@ -548,10 +559,86 @@ export class Overlay {
   private textRange = document.createRange();
 
   private textTop(m: BadgeModel): number | null {
-    if (!m.firstText?.isConnected) return null;
-    this.textRange.selectNodeContents(m.firstText);
+    const first = m.texts?.[0];
+    if (!first?.isConnected) return null;
+    this.textRange.selectNodeContents(first);
     const r = this.textRange.getClientRects()[0];
     return r ? r.top : null;
+  }
+
+  /** Where a right-gutter badge goes at the unit's right edge (`x`) when the margin has no room: the top of the
+   * first free spot of these, or null if none is.
+   *   1. On the first line, when it ends short of the badge (a "Hi all," opening).
+   *   2. Just above the first line, when the text before ends short of it (a byline or meta line, the end of a
+   *      paragraph).
+   *   3. On one of the next lines, when it ends short of it (a paragraph's last line).
+   * Text usually runs to the right edge of its column, so "at the end of the first line" (the old fallback)
+   * covered the line's last words. The spot moves with the unit, so it is measured again only when the unit's
+   * size, the badge's size or the badge's offset in the unit changes. */
+  private spot(v: View, rect: DOMRect, x: number, w: number, h: number): number | null {
+    const key = [rect.width, rect.height, x - rect.left, w, h].map(Math.round).join(" ");
+    if (v.spot?.key !== key) v.spot = { key, dy: this.findSpot(v.model.texts ?? [], rect.top, x, w, h) };
+    const dy = v.spot.dy;
+    return dy === null ? null : rect.top + dy;
+  }
+
+  /** findSpot's lines to try below the first: far enough down a long paragraph to reach its end. */
+  private static SPOT_LINES = 12;
+
+  private findSpot(texts: Text[], top: number, x: number, w: number, h: number): number | null {
+    const lines = this.lines(texts, Overlay.SPOT_LINES + 1);
+    if (!lines.length) return null;
+    const above = this.boxesBefore(texts[0], lines[0].top - h - 8);
+    // 6px clear of the text on the left, and a line may graze the badge's top or bottom by 2px
+    const free = (y: number) =>
+      ![...above, ...lines].some((b) => b.left < x + w && b.right > x - 6 && b.top < y + h - 2 && b.bottom > y + 2);
+    const on = (b: Box) => (b.top + b.bottom - h) / 2;
+    const tries = [on(lines[0]), lines[0].top - h - 4, ...lines.slice(1, Overlay.SPOT_LINES).map(on)];
+    const y = tries.find(free);
+    return y === undefined ? null : y - top; // from the unit's top, so it moves with the unit
+  }
+
+  /** The first `max` lines of these text nodes, each one box however many nodes share it. */
+  private lines(texts: Text[], max: number): Box[] {
+    const out: Box[] = [];
+    let prev: Text | null = null;
+    for (const t of texts) {
+      if (t === prev || !t.isConnected) continue;
+      prev = t;
+      this.textRange.selectNodeContents(t);
+      for (const r of this.textRange.getClientRects()) {
+        if (!r.width || !r.height) continue;
+        const last = out[out.length - 1];
+        // the same line when they share most of their height (a bold word, a link, a highlight in the line)
+        if (last && Math.min(last.bottom, r.bottom) - Math.max(last.top, r.top) > 0.5 * Math.min(last.bottom - last.top, r.height)) {
+          last.left = Math.min(last.left, r.left);
+          last.right = Math.max(last.right, r.right);
+          last.top = Math.min(last.top, r.top);
+          last.bottom = Math.max(last.bottom, r.bottom);
+        } else if (out.length === max) {
+          return out;
+        } else {
+          out.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The boxes of the page's text just before `first` in the document, back to the first one wholly above
+   * `stop`. Text before in the document is usually text above on the page. */
+  private boxesBefore(first: Text, stop: number): Box[] {
+    const out: Box[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    walk.currentNode = first;
+    for (let n = walk.previousNode(), i = 0; n && i < 40; n = walk.previousNode(), i++) {
+      if (!n.textContent?.trim()) continue;
+      this.textRange.selectNodeContents(n);
+      const rects = [...this.textRange.getClientRects()].filter((r) => r.width && r.height);
+      out.push(...rects);
+      if (rects.length && rects[rects.length - 1].bottom < stop) break;
+    }
+    return out;
   }
 
   private headers = new Map<number, number>(); // per frame: probe column -> where the header bars there end
