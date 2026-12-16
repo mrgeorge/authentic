@@ -32,7 +32,7 @@ Generation is cached, resumable and append-only. API generators read `ANTHROPIC_
 `OPENAI_API_KEY`; Claude can also run through the Claude Code CLI (`claude -p`). Local models (Gemma, Ministral) run
 with MLX. `uv run python -m authentic.data.workdocs usage` shows today's use against each quota.
 
-v1 trained on data version `86b245d0ad3a` (90,328 training rows) and external version `371e3a673f21` (40,000 rows).
+v1 trained on 90,328 rows: 50,328 from data version `86b245d0ad3a` and 40,000 from external version `371e3a673f21`.
 
 ## Human text
 
