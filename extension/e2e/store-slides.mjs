@@ -134,8 +134,8 @@ const SLIDES = {
       <p class="sub">The model runs on your GPU, inside your browser. No server ever sees what you read.</p>
       ${checks(["No account, no sign‑up", "No servers, no tracking", "Free and open source"])}
     </div>
-    ${crop(cap.popup, [942, 10, 320, 478], 800, 140)}
-    <div class="pill" style="left:792px;top:644px"><i>${lock}</i>Text never leaves your browser</div>`,
+    ${crop(cap.popup, [942, 10, 320, 446], 800, 156)}
+    <div class="pill" style="left:792px;top:628px"><i>${lock}</i>Text never leaves your browser</div>`,
 
   // Calibration: careful with human writing.
   "5-careful": `${brand}
