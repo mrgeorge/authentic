@@ -1,10 +1,11 @@
 // Content script: find units on the page, ask for scores for those in or near the viewport, and show a badge
 // on each; a badge click opens its card and toggles its span highlights (or the highlights are always on, with
-// "always show highlights"). The page is rescanned when it changes and when scrolling stops. Runs only where the
-// per-site switch is on.
+// "always show highlights"). Verdicts unticked in the options page's "Show badges for" get no badge and no
+// highlights, though they are still scored and counted. The page is rescanned when it changes and when scrolling
+// stops. Runs only where the per-site switch is on.
 
 import { MIN_WORDS, countWords, getSettings, sha256, siteEnabled, siteKey } from "../shared/settings";
-import type { Priority, ScoreResult, ToBackground, ToContent } from "../shared/types";
+import type { Priority, ScoreResult, ToBackground, ToContent, Verdict } from "../shared/types";
 import { type UnitCandidate, pickAdapter } from "./adapters";
 import { Highlights, spanRanges } from "./highlights";
 import { Overlay } from "./overlay";
@@ -49,7 +50,10 @@ class Labeller {
     this.rescanTimer = setTimeout(() => this.scan(), SCROLL_RESCAN_MS);
   };
 
-  constructor(private alwaysSpans = false) {
+  constructor(
+    private alwaysSpans = false,
+    private hidden = new Set<Verdict>(),
+  ) {
     this.overlay = new Overlay({ toggle: (id) => this.toggle(id) });
     this.nearIO = new IntersectionObserver((es) => this.onIntersect(es, "near"), { rootMargin: NEAR_MARGIN });
     this.viewIO = new IntersectionObserver((es) => this.onIntersect(es, "view"));
@@ -69,13 +73,37 @@ class Labeller {
     for (const u of this.byId.values()) if (u.state === "done") this.drawHighlights(u);
   }
 
+  /** Redraw every scored unit when the set of hidden verdicts changes. */
+  setHiddenVerdicts(verdicts: Verdict[]) {
+    const next = new Set(verdicts);
+    if (next.size === this.hidden.size && verdicts.every((v) => this.hidden.has(v))) return;
+    this.hidden = next;
+    for (const u of this.byId.values()) {
+      if (u.state !== "done" && u.state !== "short") continue;
+      this.render(u);
+      this.drawHighlights(u);
+    }
+  }
+
+  /** The verdict of a unit that has one: scored, or too short to send. */
+  private verdict(u: Unit): Verdict | null {
+    return u.result?.verdict ?? (u.state === "short" ? "not_enough_signal" : null);
+  }
+
+  /** Whether the unit's verdict was unticked in "Show badges for". Waiting and error badges are never hidden: they
+   * have no verdict yet, and hiding an error would hide breakage. */
+  private hiddenVerdict(u: Unit): boolean {
+    const v = this.verdict(u);
+    return (u.state === "done" || u.state === "short") && v !== null && this.hidden.has(v);
+  }
+
   private showSpans(u: Unit): boolean {
-    return u.expanded || this.alwaysSpans;
+    return (u.expanded || this.alwaysSpans) && !this.hiddenVerdict(u);
   }
 
   /** Count a read text once per page for the activity view. */
   private report(u: Unit) {
-    const v = u.result?.verdict ?? (u.state === "short" ? "not_enough_signal" : null);
+    const v = this.verdict(u);
     if (!u.hash || !v || this.reported.has(u.hash)) return;
     this.reported.add(u.hash);
     this.post({ type: "seen", hash: u.hash, site: siteKey(location.hostname), words: u.words, verdict: v });
@@ -319,7 +347,8 @@ class Labeller {
   // ---------------------------------------------------------------------------------------- badges
 
   private render(u: Unit) {
-    if (u.state === "idle" || (u.state === "short" && (u.cand.quietShort || (!u.cand.inline && !u.cand.shortPill)))) {
+    const quietShort = u.state === "short" && (u.cand.quietShort || (!u.cand.inline && !u.cand.shortPill));
+    if (u.state === "idle" || quietShort || this.hiddenVerdict(u)) {
       this.overlay.remove(u.id);
       return;
     }
@@ -364,8 +393,9 @@ let labeller: Labeller | null = null;
 async function sync() {
   const settings = await getSettings();
   const on = siteEnabled(settings, location.hostname);
-  if (on && !labeller) labeller = new Labeller(settings.alwaysSpans);
+  if (on && !labeller) labeller = new Labeller(settings.alwaysSpans, new Set(settings.hiddenVerdicts));
   labeller?.setAlwaysSpans(settings.alwaysSpans);
+  labeller?.setHiddenVerdicts(settings.hiddenVerdicts);
   if (!on && labeller) {
     labeller.destroy();
     labeller = null;

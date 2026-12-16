@@ -397,7 +397,9 @@ WebKit allowed on that Mac. Untested: Macs with less memory, iPhone and iPad, an
   in a post's header, and on live-blog posts, but nothing on X and Threads (nearly every post there is short) or in
   articles and passages. While a unit is being scored it shows a pulsing gray dot ("Reading…"). A hollow gray dot
   ("Scorer offline") means the scorer isn't reachable; the toolbar icon then shows "off", and the unit is retried after
-  a few seconds.
+  a few seconds. "Show badges for", under Advanced in the options page, picks which verdicts get a badge (all of them
+  by default). A text whose verdict is unticked gets no badge and no highlights, but is still scored and counted in
+  the activity view. The "Reading…" and "Scorer offline" badges always show.
 - **The card** (click a badge) says the verdict in full: "Reads as AI-generated" or "Reads as part AI, part
   human". It also shows the signal strength (how far the score is past the band it crossed, with a
   three-bar meter) and a scale from 0 to 100% split into the human, unclear and AI ranges for the text's length,
@@ -408,7 +410,7 @@ WebKit allowed on that Mac. Untested: Macs with less memory, iPhone and iPad, an
   highlights. When a text reads as AI but no passage is marked (the document head and the token head are
   separate, so they can disagree), the card says so in place of the bar, since a bar at 100% human would
   contradict the label.
-- **Highlights** appear when you click a badge, or all the time with "Always show highlights" (in the popup or
+- **Highlights** appear when you click a badge, or all the time with "Always show highlights" (under Advanced in
   the options page). Purple marks text that reads as AI-generated and amber marks AI-assisted (edited or
   polished). Human-written text is left unmarked. They're drawn with the CSS Custom Highlight API, so the page's
   own DOM is never changed.
@@ -431,9 +433,10 @@ src/background/ main.ts (server or in-browser engine, ports), scheduler.ts (prio
 src/engine/     the in-browser scorer: canon2.ts (canon-2, canon-3), tokenizer.ts (Qwen3.5 BPE), spans.ts (alignment, spans,
                 verdict), score.ts (windows, the pipeline), host.ts (runs the MLC build on WebGPU with tvmjs)
 src/offscreen/  Chrome's offscreen document, which hosts the engine
-src/popup/      this site's switch, always-show-highlights, every site's switch (default sites, "All others",
+src/popup/      this site's switch, every site's switch (default sites, "All others",
                 added sites), backend choice and status, server port
-src/options/    activity view, default sites, other sites (added one by one, or all), always-show-highlights
+src/options/    activity view, default sites, other sites (added one by one, or all), and Advanced:
+                always-show-highlights and which verdicts get a badge
 src/shared/     /score types (mirror src/authentic/server/schema.py), settings, sites.json, activity log, all
                 user-facing wording, controls (switches and site icons for the popup and options page)
 fixtures/       synthetic feed, article, forum and Notion-like pages

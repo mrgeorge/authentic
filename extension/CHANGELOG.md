@@ -4,10 +4,20 @@
 
 What changed in each version of the Authentic extension, newest first. One version covers every build: Chrome,
 Firefox and Edge. A release bumps the version in `manifest.json`, `package.json` and `package-lock.json` together,
-and adds its entry here (`AGENTS.md`, "The extension"). The popup and the options page show the version.
+and adds its entry here (`AGENTS.md`, "The extension"). The popup and the options page show the version. Changes
+that have landed but aren't in a released version yet go under "Pending next release"; the release turns that
+section into its version's entry.
 
 Entries before 0.3.18 come from the development history, which isn't public. Dates are when the version was
 committed, not when a store published it.
+
+## Pending next release
+
+- **Choose which badges show.** A new "Show badges for" list in the options page lets you untick any verdict, for
+  instance "Reads as human", "Unclear" and "Too short to tell" to see only the AI ones. Those texts are still
+  scored and counted in Activity; they just get no badge and no highlights. All verdicts show by default.
+- **Advanced settings.** The options page has an Advanced section with "Show badges for" and "Always show
+  highlights". "Always show highlights" moved there from the popup.
 
 ## 0.3.20 (2026-12-15)
 

@@ -32,14 +32,6 @@
     </section>
 
     <section>
-      <h2>Display</h2>
-      <label class="site-row switch-row"><span class="name">Always show highlights</span>
-        <input type="checkbox" id="always-spans" class="toggle" role="switch"></label>
-      <p class="note">Highlights the passages that read as AI as soon as a text is scored, without clicking its badge.
-        A badge click still opens its details.</p>
-    </section>
-
-    <section>
       <h2>Sites</h2>
       <p class="note">On by default. Posts, comments and articles on these sites are labeled as they scroll into view.</p>
       <div id="default-sites" class="grid"></div>
@@ -56,6 +48,16 @@
         </form>
         <p class="note" id="other-note"></p>
       </div>
+    </section>
+    <section id="advanced">
+      <h2>Advanced</h2>
+      <label class="site-row switch-row"><span class="name">Always show highlights</span>
+        <input type="checkbox" id="always-spans" class="toggle" role="switch"></label>
+      <p class="note">Highlights the passages that read as AI as soon as a text is scored, without clicking its badge.
+        A badge click still opens its details.</p>
+      <h3 id="verdicts-head">Show badges for</h3>
+      <div id="verdicts" class="verdicts" role="group" aria-labelledby="verdicts-head"></div>
+      <p class="note" id="verdicts-note"></p>
     </section>
     <p class="note version" id="version"></p>
   </main>
