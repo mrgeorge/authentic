@@ -308,6 +308,17 @@ describe("VerifiedCache", () => {
     expect(f.memory.entries.has(BASE + "params_shard_1.bin")).toBe(false);
   });
 
+  it("serves a checked file as a stream, and drops one the loader finds damaged", async () => {
+    const f = folder(files);
+    await f.cache.ensureAll();
+    const r = await f.cache.response(BASE + "params_shard_1.bin");
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(files["params_shard_1.bin"]);
+    const e = await f.cache.damaged(BASE + "params_shard_1.bin");
+    expect(e.message).toMatch(/cached params_shard_1\.bin was damaged, so it was removed/);
+    expect(f.memory.entries.has(BASE + "params_shard_1.bin")).toBe(false);
+    await expect(f.cache.response(BASE + "params_shard_9.bin")).rejects.toThrow(/not one of the pinned files/);
+  });
+
   it("shares one download between concurrent requests for a file", async () => {
     const f = folder(files);
     await Promise.all([f.cache.addToCache(BASE + "params_shard_0.bin"), f.cache.download(BASE + "params_shard_0.bin")]);

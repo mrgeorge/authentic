@@ -7,7 +7,8 @@
 // MLC folder (tensor-cache.json, params_shard_*.bin, tokenizer.json, and authentic-model.json for runs after
 // v1-f): built in too (modelUrl ""), or any http(s) folder, which is fetched once into the Cache API. The Firefox
 // and Edge builds have no built-in copy: modelUrl "" there is the pinned Hugging Face folder, downloaded on the first load
-// and checked file by file against its SHA-256 (weights.ts).
+// and checked file by file against its SHA-256 (weights.ts). They go onto the GPU through engine/load.ts, a shard at
+// a time as a stream, rather than through tvmjs's loader (load.ts says why).
 //
 // v1-f's build has one `score` call per window. A surprisal-channel build (v1-j) has two passes per window over one
 // set of base weights (tools/mlc/README.md, section 5): trunk, base_top and vocab_stats give the frozen base
@@ -20,8 +21,9 @@ import { padIds, padRows, paddedLength, poolBias, vocabChunks } from "./pad";
 import { DOC_STATS, SURPRISAL_FEATURES, surprisalFeatures } from "./surprisal";
 import { QwenTokenizer } from "./tokenizer";
 import type { EngineStatus, RawResponse, RawResult, ScoreResponse, ToOffscreen } from "../shared/types";
-import { UNSUPPORTED, downloadText, unsupported } from "../shared/wording";
+import { UNSUPPORTED, downloadText, loadingText, unsupported } from "../shared/wording";
 import { HOSTED_WEIGHTS, PINNED, VerifiedCache } from "./weights";
+import { ShardWriter, WrongLength, pieces, type TensorCacheList, type TensorSink } from "./load";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const tvmjs: any; // engine/tvmjs.bundle.js, loaded by offscreen.html (background.html in Firefox)
@@ -42,7 +44,11 @@ interface Engine {
 
 const WEIGHTS_SHARE = 0.95; // of the load progress: fetching weights; the rest is compiling GPU shaders
 const DOWNLOAD_SHARE = 0.9; // of the load progress, when the load downloads the weights first (Firefox's and Edge's first)
-const SYNC_EVERY = 32; // tensors loaded between waits for the GPU (fewerSyncs)
+const STAGING_BYTES = 4 << 20; // bytes per write to the GPU while loading the weights (load.ts)
+// Bytes written to the GPU between waits for it while loading. writeBuffer copies its data when it is called, so the
+// waits aren't needed for correctness; they keep the uploads the browser has queued (and its copies of them) to
+// about this much. They are few because each one takes 100 ms in Firefox (README, "Firefox").
+const SYNC_BYTES = 64 << 20;
 const VOCAB_CHUNK = 128; // positions per vocab_stats call: 128 x 248,320 float32 logits is 127 MB on the GPU
 
 let status: EngineStatus = { state: "idle", progress: 0, text: "not loaded" };
@@ -52,20 +58,6 @@ const resolveUrl = (modelUrl: string) => {
   const u = new URL(modelUrl || DEFAULT_WEIGHTS, location.href).href;
   return u.endsWith("/") ? u : u + "/";
 };
-
-/** Files inside the extension need no cache (and the Cache API refuses chrome-extension: and moz-extension: URLs). */
-class DirectFetch {
-  async fetchWithCache(url: string, storetype?: string, signal?: AbortSignal) {
-    const r = await fetch(url, { signal });
-    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-    return storetype === "json" ? r.json() : storetype === "arraybuffer" ? r.arrayBuffer() : r;
-  }
-  async addToCache() {}
-  async hasAllKeys() {
-    return true;
-  }
-  async deleteInCache() {}
-}
 
 /**
  * tvmjs asks for the GPU with powerPreference "high-performance". Chrome on Windows ignores that option and warns
@@ -82,20 +74,6 @@ function quietPowerPreference() {
   };
   quiet.quiet = true;
   gpu.requestAdapter = quiet;
-}
-
-/**
- * The GPU device for loading the weights, waiting for the GPU only every SYNC_EVERY tensors. tvmjs waits after each
- * of the 695 tensors, and each wait takes 100 ms in Firefox (it checks the GPU for finished work every 100 ms, even
- * when idle), against under 0.1 ms in Chrome: 70 s of Firefox's load. The waits aren't needed for correctness, since
- * writeBuffer copies its data when it is called; the few that remain keep the GPU's queue of uploads short. The
- * caller waits once more at the end.
- */
-function fewerSyncs(dev: any): any {
-  let calls = 0;
-  const loading = Object.create(dev);
-  loading.sync = () => (++calls % SYNC_EVERY === 0 ? dev.sync() : Promise.resolve());
-  return loading;
 }
 
 async function load(url: string): Promise<Engine> {
@@ -132,31 +110,18 @@ async function load(url: string): Promise<Engine> {
       status = { ...status, download: undefined };
     }
   }
-  // tvmjs reports the weights from 0 to 1, then the GPU shaders from 0 to 1 again: make it one rising progress,
-  // the weights taking nearly all of it (after the download, if there was one)
-  tvm.registerInitProgressCallback((r: { progress: number; text: string }) => {
-    let progress = /GPU shader modules/.test(r.text) ? WEIGHTS_SHARE + (1 - WEIGHTS_SHARE) * r.progress : WEIGHTS_SHARE * r.progress;
-    if (__DOWNLOAD__) progress = downloaded + (1 - downloaded) * progress;
-    status = { ...status, progress: Math.max(status.progress, progress), text: r.text.replace(/ It can take a while.*$/, "") };
-  });
   const dev = tvm.webgpu();
   const direct = url.startsWith(chrome.runtime.getURL(""));
-  const cache =
-    __DOWNLOAD__ && verified
-      ? { cacheScope: CACHE_SCOPE, artifactCache: verified }
-      : direct
-        ? { cacheScope: CACHE_SCOPE, artifactCache: new DirectFetch() }
-        : { cacheScope: CACHE_SCOPE, cacheType: "cache" };
-  await tvm.fetchTensorCache(url, fewerSyncs(dev), cache);
-  await dev.sync();
 
-  /** A JSON file of the weights folder, cached like the weights; null if `optional` and the folder has none. */
-  const json = async (name: string, optional = false): Promise<unknown> => {
+  /** A file of the weights folder: from the checked cache (the pinned weights), from inside the extension (built
+   * in; the Cache API refuses extension URLs), or else from the Cache API, fetched into it the first time. Null if
+   * `optional` and the folder has no such file. */
+  const file = async (name: string, optional = false): Promise<Response | null> => {
     const key = url + name;
-    if (__DOWNLOAD__ && verified) return optional && !verified.has(name) ? null : verified.fetchWithCache(key, "json");
+    if (__DOWNLOAD__ && verified) return optional && !verified.has(name) ? null : verified.response(key);
     if (direct) {
       const r = await fetch(key).catch(() => null);
-      if (r?.ok) return r.json();
+      if (r?.ok) return r;
       if (optional) return null;
       throw new Error(`${key}: not in this build`);
     }
@@ -168,11 +133,73 @@ async function load(url: string): Promise<Engine> {
         if (optional && f.status === 404) return null;
         throw new Error(`${key}: HTTP ${f.status}`);
       }
-      await cache.put(key, f.clone());
-      r = f;
+      await cache.put(key, f);
+      r = await cache.match(key);
+      if (!r) throw new Error(`${key}: the browser's cache didn't keep it`);
     }
-    return r.json();
+    return r;
   };
+  /** A JSON file of the weights folder; null if `optional` and the folder has none. */
+  const json = async (name: string, optional = false): Promise<unknown> => {
+    // the checked cache also checks the file's size
+    if (__DOWNLOAD__ && verified) return optional && !verified.has(name) ? null : verified.fetchWithCache(url + name, "json");
+    const r = await file(name, optional);
+    return r && r.json();
+  };
+
+  // The weights, streamed onto the GPU a shard at a time (load.ts), into tvmjs's tensor cache, where
+  // getParamsFromCacheByName finds them below.
+  const list = (await json("tensor-cache.json")) as TensorCacheList;
+  const total = list.records.reduce((n, shard) => n + shard.nbytes, 0);
+  const staging = new Uint8Array(STAGING_BYTES);
+  const sink: TensorSink<any> = {
+    open: (r) => tvm.withNewScope(() => tvm.detachFromCurrentScope(tvm.empty(r.shape, r.dtype, dev))),
+    write: (t, offset, bytes) => tvm.lib.webGPUContext.copyRawBytesToBuffer(bytes, t.getDataPtr(), offset, bytes.length),
+    close: (r, t) => {
+      tvm.tensorCacheUpdate(r.name, t, false);
+      t.dispose();
+    },
+  };
+  let read = 0; // bytes of the shards read
+  let written = 0; // bytes written to the GPU, by the shards before this one
+  let synced = 0;
+  const progress = () => {
+    // the weights take nearly all of the progress after the download, if there was one; the GPU shaders the rest
+    const p = downloaded + (1 - downloaded) * WEIGHTS_SHARE * (read / total);
+    status = { ...status, progress: Math.max(status.progress, p), text: loadingText(read, total) };
+  };
+  progress();
+  for (const shard of list.records) {
+    const writer = new ShardWriter(shard, staging, sink);
+    const r = await file(shard.dataPath);
+    if (!r?.body) throw new Error(`${url + shard.dataPath}: no body`);
+    try {
+      for await (const piece of pieces(r.body)) {
+        writer.push(piece);
+        read += piece.length;
+        if (written + writer.bytesWritten - synced >= SYNC_BYTES) {
+          synced = written + writer.bytesWritten;
+          await dev.sync();
+        }
+        progress();
+      }
+      writer.finish();
+    } catch (e) {
+      if (__DOWNLOAD__ && verified && e instanceof WrongLength) throw await verified.damaged(url + shard.dataPath);
+      throw e;
+    }
+    written += writer.bytesWritten;
+  }
+  await dev.sync();
+  tvm.cacheMetadata = { ...tvm.cacheMetadata, ...list.metadata };
+
+  // tvmjs reports the GPU shaders from 0 to 1, after the weights
+  tvm.registerInitProgressCallback((r: { progress: number; text: string }) => {
+    if (!/GPU shader modules/.test(r.text)) return;
+    const p = downloaded + (1 - downloaded) * (WEIGHTS_SHARE + (1 - WEIGHTS_SHARE) * r.progress);
+    status = { ...status, progress: Math.max(status.progress, p), text: r.text };
+  });
+
   const tokenizer = new QwenTokenizer((await json("tokenizer.json")) as ConstructorParameters<typeof QwenTokenizer>[0]);
   const info = engineInfo((await json("authentic-model.json", true)) as AuthenticModel | null);
 
