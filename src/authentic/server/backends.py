@@ -46,7 +46,14 @@ Scores = tuple[float, float, list[Span]]
 
 # ------------------------------------------------------------------------------------------- GPU guard
 
-GPU_JOBS = ("authentic.model.train", "authentic.eval", "post_scores")
+# `authentic.score` / `authentic-score` is the file-scoring command (`authentic.score`): it loads the model too.
+GPU_JOBS = (
+    "authentic.model.train",
+    "authentic.eval",
+    "post_scores",
+    "authentic.score",
+    "authentic-score",
+)
 
 
 class GPUBusy(RuntimeError):
@@ -131,10 +138,11 @@ class StubBackend:
             calibrated=False,
         )
 
-    def score_texts(self, texts: Sequence[str]) -> list[Scores]:
+    def score_texts(self, texts: Sequence[str], spans: bool = True) -> list[Scores]:
         if self.latency_ms:
             time.sleep(self.latency_ms / 1000)
-        return [self._one(t) for t in texts]
+        out = [self._one(t) for t in texts]
+        return out if spans else [(p, inv, []) for p, inv, _ in out]
 
     def _one(self, text: str) -> Scores:
         seed = int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
@@ -320,10 +328,12 @@ class V1Backend:
             AuthenticMLX, run, f"authentic-{run}-win", windows=True
         ).result()
 
-    def score_texts(self, texts: Sequence[str]) -> list[Scores]:
-        return self._mlx.submit(self._score, list(texts)).result()
+    def score_texts(self, texts: Sequence[str], spans: bool = True) -> list[Scores]:
+        return self._mlx.submit(self._score, list(texts), spans).result()
 
-    def _score(self, texts: list[str]) -> list[Scores]:
+    def _score(self, texts: list[str], spans: bool = True) -> list[Scores]:
+        """Spans take a second pass over each text with the token head; `spans=False` skips it (and returns
+        none), for callers that only want the verdicts."""
         import mlx.core as mx
 
         from authentic.model.train import predict_tokens
@@ -331,13 +341,15 @@ class V1Backend:
         doc = self.det.score(texts)
         out = []
         for i, raw in enumerate(texts):
-            probs, offsets = predict_tokens(
-                self.det.model, self.det.tokenizer, self.det.normalize(raw)
-            )
-            spans = map_token_spans(raw, self.det.normalize, probs, offsets)
+            found = []
+            if spans:
+                probs, offsets = predict_tokens(
+                    self.det.model, self.det.tokenizer, self.det.normalize(raw)
+                )
+                found = map_token_spans(raw, self.det.normalize, probs, offsets)
             # P(AI) unrounded: the Scorer scales it by the bucket's temperature before rounding
             out.append(
-                (float(doc["p_ai"][i]), round(float(doc["involvement"][i]), 4), spans)
+                (float(doc["p_ai"][i]), round(float(doc["involvement"][i]), 4), found)
             )
         mx.clear_cache()
         return out
@@ -378,7 +390,11 @@ class Scorer:
             calibrated=c.calibrated,
         )
 
-    def score(self, items: Sequence[ScoreItem]) -> list[ScoreResult]:
+    def score(
+        self, items: Sequence[ScoreItem], spans: bool = True
+    ) -> list[ScoreResult]:
+        """Verdicts for `items`; with `spans=False` the backend skips the token head and every result has
+        empty `spans`."""
         b = self.backend
         c: Calibration | None = getattr(b, "calibration", None)
         n_words = [len(it.text.split()) for it in items]
@@ -388,7 +404,7 @@ class Scorer:
             if enough_signal(n) and (c is None or c.bucket(n) is not None)
         ]
         scored = (
-            dict(zip(todo, b.score_texts([items[i].text for i in todo])))
+            dict(zip(todo, b.score_texts([items[i].text for i in todo], spans=spans)))
             if todo
             else {}
         )

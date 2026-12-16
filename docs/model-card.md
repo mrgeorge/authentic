@@ -70,10 +70,26 @@ canonicalizer, the windows and the heads are part of the model's input and outpu
 ```bash
 git clone https://github.com/mrgeorge/authentic && cd authentic && uv sync
 uv run hf download mattneligeorge/authentic-v1 --local-dir runs/models/v1-j
+```
+
+To score text files, name them all in one command. The model loads once, then each file gets a line with its
+name, verdict, P(AI), involvement and word count:
+
+```bash
+uv run authentic-score essays/*.txt
+```
+
+`--jsonl` prints the full result for each file instead, in the server's format below, with the passages that read
+as AI. Files are read as UTF-8 plain text; convert Word or PDF files to text first. `uv run authentic-score --help`
+lists the options.
+
+To score from another program, run the local server and send it texts, up to 32 per request:
+
+```bash
 uv run python -m authentic.server --backend v1
 ```
 
-Then send texts to the local server:
+Then send texts to it:
 
 ```bash
 curl -s http://127.0.0.1:8787/score -H 'content-type: application/json' \

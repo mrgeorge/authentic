@@ -357,7 +357,7 @@ def test_v1_backend_loads_and_scores_on_one_thread(tmp_path, monkeypatch):
         def __init__(self, *a, **k):
             seen["load"] = threading.get_ident()
 
-    def fake_score(self, texts):
+    def fake_score(self, texts, spans=True):
         seen.setdefault("score", set()).add(threading.get_ident())
         return [(0.5, 0.5, []) for _ in texts]
 
@@ -452,7 +452,7 @@ def test_v1_operating_point_reaches_the_response():
         operating_point = THRESHOLDS["v1-c"]
         threshold = operating_point.threshold
 
-        def score_texts(self, texts):
+        def score_texts(self, texts, spans=True):
             return [(0.995, 0.9, []) for _ in texts]
 
     r = B.Scorer(Fake()).score([ScoreItem(id="x", text=long_text())])[0]
@@ -587,7 +587,7 @@ class _Calibrated:
     def __init__(self, c, p):
         self.calibration, self.p, self.seen = c, p, []
 
-    def score_texts(self, texts):
+    def score_texts(self, texts, spans=True):
         self.seen += texts
         return [(self.p, 0.9, []) for _ in texts]
 
