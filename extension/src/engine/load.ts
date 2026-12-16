@@ -219,3 +219,69 @@ export async function* pieces(body: ReadableStream<Uint8Array>, size = 1 << 20):
     reader.releaseLock();
   }
 }
+
+/** What loadWeights needs from the page: the shards, and how to report and handle a damaged one. */
+export interface WeightsSource {
+  /** A shard of the weights folder, by its dataPath. */
+  file(dataPath: string): Promise<Response | null>;
+  /** Hears the bytes of the shards read so far, and their total. */
+  onProgress?(read: number, total: number): void;
+  /** A shard that came the wrong length: the error to fail with (the downloaded weights drop their copy). */
+  damaged?(dataPath: string): Promise<Error>;
+}
+
+/** Bytes per write to the GPU while loading the weights. */
+export const STAGING_BYTES = 4 << 20;
+// Bytes written to the GPU between waits for it. writeBuffer copies its data when it is called, so the waits aren't
+// needed for correctness; they keep the uploads the browser has queued (and its copies of them) to about this much.
+// They are few because each one takes 100 ms in Firefox (README, "Firefox").
+export const SYNC_BYTES = 64 << 20;
+
+/**
+ * Puts the weights `list` names onto tvmjs's WebGPU device `dev`, into tvmjs's tensor cache (where
+ * getParamsFromCacheByName finds them), as fetchTensorCache would, and sets tvmjs's cacheMetadata from the list.
+ * Returns the bytes written to the GPU.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function loadWeights(tvm: any, dev: any, list: TensorCacheList, src: WeightsSource): Promise<number> {
+  const total = list.records.reduce((n, shard) => n + shard.nbytes, 0);
+  const staging = new Uint8Array(STAGING_BYTES);
+  const gpu = tvm.lib.webGPUContext;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sink: TensorSink<any> = {
+    open: (r) => tvm.withNewScope(() => tvm.detachFromCurrentScope(tvm.empty(r.shape, r.dtype, dev))),
+    write: (t, offset, bytes) => gpu.copyRawBytesToBuffer(bytes, t.getDataPtr(), offset, bytes.length),
+    close: (r, t) => {
+      tvm.tensorCacheUpdate(r.name, t, false);
+      t.dispose();
+    },
+  };
+  let read = 0; // bytes of the shards read
+  let written = 0; // bytes written to the GPU by the shards before this one
+  let synced = 0;
+  src.onProgress?.(0, total);
+  for (const shard of list.records) {
+    const writer = new ShardWriter(shard, staging, sink);
+    const r = await src.file(shard.dataPath);
+    if (!r?.body) throw new Error(`${shard.dataPath}: no body`);
+    try {
+      for await (const piece of pieces(r.body)) {
+        writer.push(piece);
+        read += piece.length;
+        if (written + writer.bytesWritten - synced >= SYNC_BYTES) {
+          synced = written + writer.bytesWritten;
+          await dev.sync();
+        }
+        src.onProgress?.(read, total);
+      }
+      writer.finish();
+    } catch (e) {
+      if (src.damaged && e instanceof WrongLength) throw await src.damaged(shard.dataPath);
+      throw e;
+    }
+    written += writer.bytesWritten;
+  }
+  await dev.sync();
+  tvm.cacheMetadata = { ...tvm.cacheMetadata, ...list.metadata };
+  return written;
+}

@@ -23,7 +23,7 @@ import { QwenTokenizer } from "./tokenizer";
 import type { EngineStatus, RawResponse, RawResult, ScoreResponse, ToOffscreen } from "../shared/types";
 import { UNSUPPORTED, downloadText, loadingText, unsupported } from "../shared/wording";
 import { HOSTED_WEIGHTS, PINNED, VerifiedCache } from "./weights";
-import { ShardWriter, WrongLength, pieces, type TensorCacheList, type TensorSink } from "./load";
+import { loadWeights, type TensorCacheList } from "./load";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const tvmjs: any; // engine/tvmjs.bundle.js, loaded by offscreen.html (background.html in Firefox)
@@ -44,11 +44,6 @@ interface Engine {
 
 const WEIGHTS_SHARE = 0.95; // of the load progress: fetching weights; the rest is compiling GPU shaders
 const DOWNLOAD_SHARE = 0.9; // of the load progress, when the load downloads the weights first (Firefox's and Edge's first)
-const STAGING_BYTES = 4 << 20; // bytes per write to the GPU while loading the weights (load.ts)
-// Bytes written to the GPU between waits for it while loading. writeBuffer copies its data when it is called, so the
-// waits aren't needed for correctness; they keep the uploads the browser has queued (and its copies of them) to
-// about this much. They are few because each one takes 100 ms in Firefox (README, "Firefox").
-const SYNC_BYTES = 64 << 20;
 const VOCAB_CHUNK = 128; // positions per vocab_stats call: 128 x 248,320 float32 logits is 127 MB on the GPU
 
 let status: EngineStatus = { state: "idle", progress: 0, text: "not loaded" };
@@ -147,51 +142,16 @@ async function load(url: string): Promise<Engine> {
     return r && r.json();
   };
 
-  // The weights, streamed onto the GPU a shard at a time (load.ts), into tvmjs's tensor cache, where
-  // getParamsFromCacheByName finds them below.
-  const list = (await json("tensor-cache.json")) as TensorCacheList;
-  const total = list.records.reduce((n, shard) => n + shard.nbytes, 0);
-  const staging = new Uint8Array(STAGING_BYTES);
-  const sink: TensorSink<any> = {
-    open: (r) => tvm.withNewScope(() => tvm.detachFromCurrentScope(tvm.empty(r.shape, r.dtype, dev))),
-    write: (t, offset, bytes) => tvm.lib.webGPUContext.copyRawBytesToBuffer(bytes, t.getDataPtr(), offset, bytes.length),
-    close: (r, t) => {
-      tvm.tensorCacheUpdate(r.name, t, false);
-      t.dispose();
+  // the weights, streamed onto the GPU a shard at a time (load.ts); they take nearly all of the progress after the
+  // download, if there was one, and the GPU shaders the rest
+  await loadWeights(tvm, dev, (await json("tensor-cache.json")) as TensorCacheList, {
+    file: (path) => file(path),
+    onProgress: (read, total) => {
+      const p = downloaded + (1 - downloaded) * WEIGHTS_SHARE * (read / total);
+      status = { ...status, progress: Math.max(status.progress, p), text: loadingText(read, total) };
     },
-  };
-  let read = 0; // bytes of the shards read
-  let written = 0; // bytes written to the GPU, by the shards before this one
-  let synced = 0;
-  const progress = () => {
-    // the weights take nearly all of the progress after the download, if there was one; the GPU shaders the rest
-    const p = downloaded + (1 - downloaded) * WEIGHTS_SHARE * (read / total);
-    status = { ...status, progress: Math.max(status.progress, p), text: loadingText(read, total) };
-  };
-  progress();
-  for (const shard of list.records) {
-    const writer = new ShardWriter(shard, staging, sink);
-    const r = await file(shard.dataPath);
-    if (!r?.body) throw new Error(`${url + shard.dataPath}: no body`);
-    try {
-      for await (const piece of pieces(r.body)) {
-        writer.push(piece);
-        read += piece.length;
-        if (written + writer.bytesWritten - synced >= SYNC_BYTES) {
-          synced = written + writer.bytesWritten;
-          await dev.sync();
-        }
-        progress();
-      }
-      writer.finish();
-    } catch (e) {
-      if (__DOWNLOAD__ && verified && e instanceof WrongLength) throw await verified.damaged(url + shard.dataPath);
-      throw e;
-    }
-    written += writer.bytesWritten;
-  }
-  await dev.sync();
-  tvm.cacheMetadata = { ...tvm.cacheMetadata, ...list.metadata };
+    damaged: __DOWNLOAD__ && verified ? (path) => verified.damaged(url + path) : undefined,
+  });
 
   // tvmjs reports the GPU shaders from 0 to 1, after the weights
   tvm.registerInitProgressCallback((r: { progress: number; text: string }) => {

@@ -292,8 +292,9 @@ switched on from the popup, which asks Firefox for access to each.
   Firefox 162 on an M4 Pro, the 13 texts get the same verdicts as in Chrome, P(AI) within 0.0001 and the same
   spans. Loading took about 4 s from a built-in copy of the weights (2.5 s in Chrome), and scoring is about 2× slower.
 - **GPU waits cost 100 ms.** Firefox checks for finished GPU work every 100 ms, so each wait for the GPU takes that
-  long, even when it is idle (Chrome: under 0.1 ms). tvmjs waits after every one of the model's 695 tensors as it
-  loads them, which took 70 s, so the engine waits only every 32 (`fewerSyncs` in `src/engine/host.ts`).
+  long, even when it is idle (Chrome: under 0.1 ms). tvmjs's own loader waits after every one of the model's 695
+  tensors, which took 70 s. The engine loads the weights with its own loader (`src/engine/load.ts`), which waits
+  once for every 64 MB it writes to the GPU: 17 waits for v1's 1,084 MB.
 - **Lint.** `npx web-ext lint -s dist-firefox` reports no errors. It warns about `innerHTML` twice, in the popup
   and the options page: both are the static globe icon in `src/shared/controls.ts`.
 
