@@ -25,8 +25,8 @@ announcements and design docs. It gives:
 - **token spans** in three classes (human, AI-assisted, AI-generated), to show which passages read as AI.
 
 It is the model inside the Authentic browser extension, for
-[Chrome](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live) and
-[Firefox](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live), where a 4-bit
+[Chrome](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) and
+[Firefox](https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/), where a 4-bit
 build runs on the user's GPU with WebGPU and nothing leaves the device.
 
 **A verdict is a signal to read more closely, not proof of how a text was written.** See "Intended use" below.

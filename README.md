@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/mrgeorge/authentic/actions/workflows/ci.yml/badge.svg)](https://github.com/mrgeorge/authentic/actions/workflows/ci.yml)
 [![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-install-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg)
-[![Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-coming_soon-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-install-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/)
 [![Hugging Face model](https://img.shields.io/badge/%F0%9F%A4%97_model-authentic--v1-FFD21E)](https://huggingface.co/mattneligeorge/authentic-v1)
 [![Code: Apache 2.0](https://img.shields.io/badge/code-Apache_2.0-blue)](LICENSE)
 [![Weights: CC BY-NC-SA 4.0](https://img.shields.io/badge/weights-CC_BY--NC--SA_4.0-lightgrey)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
@@ -12,8 +12,8 @@
 Authentic is a small open model that spots AI-written text, and a browser extension that runs it while you scroll.
 It labels posts, comments and documents that read as AI-written and highlights the relevant passages. The model runs on your own GPU, so nothing leaves your computer.
 
-- **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) (live)
-  · [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/authentic-detect-ai-text/) (not yet live)
+- **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg)
+  · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/)
 - **Model:** [mattneligeorge/authentic-v1](https://huggingface.co/mattneligeorge/authentic-v1), and its 4-bit
   browser build, [authentic-v1-webgpu](https://huggingface.co/mattneligeorge/authentic-v1-webgpu)
 - **Project site:** [authentic.mattneligeorge.com](https://authentic.mattneligeorge.com)
