@@ -78,12 +78,16 @@ Before you say a change is done, run the checks for what you touched and report 
   `npm run package:edge`) and an experimental, unpublished Safari build (`AUTHENTIC_BROWSER=safari`, always padded). The store builds run the in-browser engine only, under the store name "Authentic: Detect
   AI Text", with no local-server code or 127.0.0.1 access. `extension/test/build.test.ts` checks this. Every
   browser gets the same features; describe them as one extension with a download for each browser.
-- **Versions.** A release bumps the version in `manifest.json`, `package.json` and `package-lock.json` together
-  (a test checks they match), and adds an entry for it at the top of `extension/CHANGELOG.md`: what a user would
-  notice, one line each. A change that lands before its release goes under "Pending next release" at the top of
-  the changelog, without a version bump; the release renames that section to the version.
-- **Stores.** Never upload to the Chrome Web Store, addons.mozilla.org or Edge Add-ons, and never publish weights: the
-  maintainer does both. Store listing text and assets are in `extension/store/`.
+- **Changes and releases** follow `extension/RELEASING.md`. A pull request that changes what a user of the
+  extension would notice adds a line under "Pending next release" at the top of `extension/CHANGELOG.md`, and
+  doesn't touch the version. Only `npm run release -- prepare` bumps it; `publish` builds every browser's package
+  from the tagged commit and posts them as a GitHub pre-release for testers. One version number is one build: never
+  rebuild or re-post a version, and never hand out a zip from a working folder as a version. The skills in
+  `.claude/skills/extension-*` walk through each step.
+- **Stores.** Never upload to the Chrome Web Store, addons.mozilla.org or Edge Add-ons yourself, never run
+  `scripts/stores.mjs submit` without `--dry-run`, and never publish weights. Packages reach the stores only through
+  the "Extension stores" workflow, which waits for the maintainer's approval on GitHub. Run `release approve` only
+  when the maintainer asks for that version in chat. Store listing text and assets are in `extension/store/`.
 - **Privacy.** The extension sends no text anywhere and keeps only counts (`src/shared/activity.ts`). Don't add
   network calls, analytics or remote code. Stores forbid remote code, so `model.wasm` ships inside the package.
 

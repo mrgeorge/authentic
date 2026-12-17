@@ -494,6 +494,13 @@ const NOT_TEXT =
   '[role="dialog"], .newsletter, .share, .social, .references, .reflist, .footnotes, [role="doc-endnotes"], ' +
   '[role="doc-bibliography"], .navbox';
 const PROSE = "p, li, blockquote, h2, h3, h4";
+// Controls: text inside one is a label for something to click, not prose, whether the page uses a real <a> or
+// <button> or a <div> with an ARIA role. Google Calendar's event chips are <div role="button">, each with a
+// screen-reader description of 15 to 25 words ("All day, <title>, Calendar: <name>, Accepted, <dates>"), so
+// a week's chips read as a passage of short paragraphs (2026-12-16).
+const CONTROL =
+  'a, button, [role="button"], [role="link"], [role="menuitem"], [role="menuitemcheckbox"], ' +
+  '[role="menuitemradio"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]';
 
 // Ad slots, by a whole word in an id, class or test id ("story-ad-1-wrapper", "StandardAd", "sponsored-post"),
 // and the label paragraphs ads leave behind.
@@ -521,7 +528,7 @@ function proseBlocks(scope: ParentNode, root: Element | null, notText = NOT_ARTI
     if (last?.contains(el)) continue;
     const not = el.closest(notText);
     if (not && !(root && not.contains(root))) continue;
-    if (el.closest("a") || el.closest("button")) continue;
+    if (el.closest(CONTROL)) continue;
     const text = el.textContent?.trim() ?? "";
     const n = countWords(text);
     if (!n || AD_LABEL.test(text) || adSlot(el, root)) continue;
@@ -650,7 +657,7 @@ function bareText(doc: Document, proseWords: number): UnitCandidate | null {
   const walker = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */);
   for (let t = walker.nextNode(); t; t = walker.nextNode()) {
     const el = t.parentElement;
-    if (!el || el.closest("a, script, style, noscript, template") || el.closest(NOT_ARTICLE)) continue;
+    if (!el || el.closest(CONTROL) || el.closest("script, style, noscript, template") || el.closest(NOT_ARTICLE)) continue;
     const n = countWords(t.textContent ?? "");
     if (n) own.set(el, (own.get(el) ?? 0) + n);
   }
@@ -683,7 +690,7 @@ function ownTextBlocks(doc: Document): { el: Element; words: number }[] {
   }
   const out: { el: Element; words: number }[] = [];
   for (const [el, n] of own) {
-    if (n < OWN_TEXT_WORDS || el.matches(PROSE) || el.closest(NOT_TEXT) || el.closest("a, button")) continue;
+    if (n < OWN_TEXT_WORDS || el.matches(PROSE) || el.closest(NOT_TEXT) || el.closest(CONTROL)) continue;
     const words = countWords(el.textContent ?? "");
     if (n < 0.4 * words || adSlot(el, null)) continue;
     let linked = 0;
