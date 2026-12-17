@@ -292,8 +292,9 @@ switched on from the popup, which asks Firefox for access to each.
   Firefox 162 on an M4 Pro, the 13 texts get the same verdicts as in Chrome, P(AI) within 0.0001 and the same
   spans. Loading took about 4 s from a built-in copy of the weights (2.5 s in Chrome), and scoring is about 2× slower.
 - **GPU waits cost 100 ms.** Firefox checks for finished GPU work every 100 ms, so each wait for the GPU takes that
-  long, even when it is idle (Chrome: under 0.1 ms). tvmjs waits after every one of the model's 695 tensors as it
-  loads them, which took 70 s, so the engine waits only every 32 (`fewerSyncs` in `src/engine/host.ts`).
+  long, even when it is idle (Chrome: under 0.1 ms). tvmjs's own loader waits after every one of the model's 695
+  tensors, which took 70 s. The engine loads the weights with its own loader (`src/engine/load.ts`), which waits
+  once for every 64 MB it writes to the GPU: 17 waits for v1's 1,084 MB.
 - **Lint.** `npx web-ext lint -s dist-firefox` reports no errors. It warns about `innerHTML` twice, in the popup
   and the options page: both are the static globe icon in `src/shared/controls.ts`.
 
@@ -381,8 +382,19 @@ so the weights are downloaded again. With Xcode, `xcrun safari-web-extension-con
 project. `npm run package:safari` also packs the folder as `release/authentic-safari-<version>.zip`.
 
 In testing (Safari 27.2 on an M4 Pro), it scored like Chrome, and its memory stayed flat at about 2.5 GB over
-114 texts. It is about three times slower than Chrome, and loading the model briefly takes the page past 4 GB, which
-WebKit allowed on that Mac. Untested: Macs with less memory, iPhone and iPad, and a packaged app.
+114 texts. It is about three times slower than Chrome. The page's memory while loading, measured with `footprint`
+once a second in a fresh page:
+
+- **From the cache:** a peak of 1.75–1.86 GB, settling at 1.55 GB (1.42 GB of it the model on the GPU). With
+  tvmjs's own loader it was 6.4–6.8 GB, 4.2–4.4 GB of that discarded copies of the weights (ArrayBuffers), so
+  the engine loads the weights with its own (`src/engine/load.ts`).
+- **The first load,** which downloads the weights: a peak of 3.0 GB (3.9 GB with tvmjs's loader). The download
+  holds each file whole in memory to check its SHA-256, and Safari can leave those 1.1 GB of buffers uncollected
+  for a while after the load.
+
+A known problem: in a test on 16 December 2026, texts longer than one window (512 tokens) crashed Safari's GPU
+process ("map async was not successful"), with either loader; shorter texts scored as in the earlier test. Untested:
+Macs with less memory, iPhone and iPad, and a packaged app.
 
 ## What you'll see
 
