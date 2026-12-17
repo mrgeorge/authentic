@@ -387,8 +387,10 @@ It is the Firefox build ("Firefox", above) with two differences:
 That builds `dist-safari/`. To try it without Xcode, open Safari's Settings › Advanced, turn on "Show features for
 web developers", then in Settings › Developer click **Add Temporary Extension…** and choose the folder. Safari
 removes a temporary extension when it quits or after 24 hours, and reloading it from Settings deletes its storage,
-so the weights are downloaded again. With Xcode, `xcrun safari-web-extension-converter dist-safari` makes the app
-project. `npm run package:safari` also packs the folder as `release/authentic-safari-<version>.zip`.
+so the weights are downloaded again. With Xcode, `xcrun safari-web-extension-packager dist-safari` (formerly
+`safari-web-extension-converter`) makes the app project. `npm run package:safari` also packs the folder as
+`release/authentic-safari-<version>.zip`. `store/safari/listing.md` has the Mac App Store listing, the app's help
+screen, the review notes and the steps to submit it.
 
 In testing (Safari 27.2 on an M4 Pro), it scored like Chrome, and its memory stayed flat at about 2.5 GB over
 114 texts. It is about three times slower than Chrome. The page's memory while loading, measured with `footprint`

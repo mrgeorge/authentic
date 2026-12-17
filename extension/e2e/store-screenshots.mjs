@@ -7,6 +7,8 @@
 // Writes store/captures/feed.png, details.png, doc.png, and popup.png: the shareable build's popup
 // (dist-share/, `npm run package` first) once its model is loaded, over the feed shot, as it shows on LinkedIn.
 // e2e/store-slides.mjs then frames crops of these into the store's screenshots: check its crop boxes after a re-run.
+// With --mac, the same captures at 2.25x (the same 1280x800 layout, so the same crop boxes) into store/captures/mac/,
+// for the Mac App Store's 2880x1800 slides (`node e2e/store-slides.mjs --mac`, store/safari/listing.md).
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +19,9 @@ import { serveFixtures } from "../scripts/serve-fixtures.mjs";
 
 const ext = fileURLToPath(new URL("../dist/", import.meta.url));
 const shareExt = fileURLToPath(new URL("../dist-share/", import.meta.url));
-const out = fileURLToPath(new URL("../store/captures/", import.meta.url));
+const mac = process.argv.includes("--mac");
+const SCALE = mac ? 2.25 : 1;
+const out = fileURLToPath(new URL(mac ? "../store/captures/mac/" : "../store/captures/", import.meta.url));
 if (!existsSync(join(ext, "engine/model.wasm"))) throw new Error("dist/ has no in-browser engine: build with the AUTHENTIC_* variables");
 if (!existsSync(join(shareExt, "engine/model.wasm"))) throw new Error("no dist-share/: run npm run package first");
 mkdirSync(out, { recursive: true });
@@ -29,7 +33,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel: "chromium",
   headless: true,
   viewport: { width: 1280, height: 800 },
-  deviceScaleFactor: 1,
+  deviceScaleFactor: SCALE,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--enable-unsafe-webgpu"],
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,7 +105,7 @@ async function popupShot(background) {
     channel: "chromium",
     headless: true,
     viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: SCALE,
     args: [`--disable-extensions-except=${shareExt}`, `--load-extension=${shareExt}`, "--enable-unsafe-webgpu"],
   });
   try {
@@ -131,8 +135,8 @@ async function popupShot(background) {
     const page = await share.newPage();
     await page.setContent(
       `<body style="margin:0;overflow:hidden">` +
-        `<img src="data:image/png;base64,${background.toString("base64")}" style="position:absolute;inset:0;filter:brightness(.92)">` +
-        `<img src="data:image/png;base64,${shot.toString("base64")}" style="position:absolute;top:10px;right:18px;` +
+        `<img src="data:image/png;base64,${background.toString("base64")}" style="position:absolute;inset:0;width:1280px;filter:brightness(.92)">` +
+        `<img src="data:image/png;base64,${shot.toString("base64")}" style="position:absolute;top:10px;right:18px;width:320px;` +
         `border-radius:10px;box-shadow:0 14px 44px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.08)"></body>`,
     );
     await page.screenshot({ path: join(out, "popup.png") });

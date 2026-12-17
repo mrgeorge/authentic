@@ -3,20 +3,36 @@
 //   store/captures/*.png    the extension labeling synthetic pages with the real model (e2e/store-screenshots.mjs)
 //   store/screenshots/*.png the slides uploaded to the stores
 //   node e2e/store-slides.mjs   (no GPU or build needed)
+// With --mac, the same slides at 2880x1800 for the Mac App Store (store/safari/listing.md), into
+// store/safari/screenshots/: the 1280x800 layout drawn at 2.25 pixels per point. Each crop comes from
+// store/captures/mac/ when that capture exists (the capture scripts' --mac, 2.25x), and otherwise from the 1x capture,
+// scaled up.
 // Everything inside a crop is the extension's own UI and the model's own verdict, shown at 1:1 so it stays sharp.
 // The crop boxes are pixel positions in the captures: after remaking them, look at each slide again.
 // Around it: a light page, the brand teal for accents, and the product's AI highlight on one phrase per headline.
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const out = join(root, "store/screenshots");
+const mac = process.argv.includes("--mac");
+const SCALE = mac ? 2.25 : 1; // 1280x800 points: 2880x1800 pixels for the Mac App Store
+const out = join(root, mac ? "store/safari/screenshots" : "store/screenshots");
 mkdirSync(out, { recursive: true });
 const png = (p) => `data:image/png;base64,${readFileSync(join(root, p)).toString("base64")}`;
-const cap = Object.fromEntries(["feed", "details", "doc", "popup", "activity"].map((n) => [n, png(`store/captures/${n}.png`)]));
+/** A capture as a data URL, with its size in points: the 2.25x one from store/captures/mac/ if --mac and it exists. */
+function capture(name) {
+  const hi = `store/captures/mac/${name}.png`;
+  const file = mac && existsSync(join(root, hi)) ? hi : `store/captures/${name}.png`;
+  const buf = readFileSync(join(root, file));
+  const scale = file === hi ? SCALE : 1;
+  const [w, h] = [buf.readUInt32BE(16), buf.readUInt32BE(20)]; // the PNG's IHDR
+  if (mac) console.log(`  ${name}: ${file}${scale === 1 ? " (1x, scaled up)" : ""}`);
+  return { url: `data:image/png;base64,${buf.toString("base64")}`, w: Math.round(w / scale), h: Math.round(h / scale) };
+}
+const cap = Object.fromEntries(["feed", "details", "doc", "popup", "activity"].map((n) => [n, capture(n)]));
 const icon = png("icons/icon-128.png");
 
 // Site logos (Simple Icons paths, as in the popup), drawn in one ink color; LinkedIn keeps its monogram.
@@ -30,10 +46,10 @@ const logo = ([site, name]) => {
   return `<span class="site" title="${name}">${glyph}</span>`;
 };
 
-/** A crop of a capture at 1:1 ([x, y, w, h] in the capture's pixels), placed at left, top on the slide. */
+/** A crop of a capture at 1:1 ([x, y, w, h] in the capture's points), placed at left, top on the slide. */
 const crop = (img, [x, y, w, h], left, top, cls = "") =>
   `<div class="shot ${cls}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px;` +
-  `background:url(${img}) -${x}px -${y}px no-repeat"></div>`;
+  `background:url(${img.url}) -${x}px -${y}px / ${img.w}px ${img.h}px no-repeat"></div>`;
 const hl = (s) => `<mark>${s}</mark>`;
 const checks = (items) => `<ul class="checks">${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
 const brand = `<div class="brand"><img src="${icon}"><span>Authentic</span></div>`;
@@ -151,7 +167,7 @@ const SLIDES = {
 
 const browser = await chromium.launch({ channel: "chromium" });
 for (const [name, html] of Object.entries(SLIDES)) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SCALE });
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${CSS}</style>${html}`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: join(out, `${name}.png`) });

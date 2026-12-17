@@ -1,17 +1,20 @@
 // Captures of the options page's activity view: store/captures/activity.png for the store screenshots, and
 // activity-page.png (the page in the video's 700x760 window, at 2x) for the video.
 //   node e2e/store-activity.mjs    (any build in dist/: npm run build; no GPU)
+// With --mac, only the view, at 2.25x, into store/captures/mac/activity.png for the Mac App Store slides (store-slides.mjs).
 // The counts are EXAMPLE DATA: a made-up week of reading across six sites, put in the extension's activity log so the
 // real view draws it. The slide built from it (e2e/store-slides.mjs) says so. Nothing here was scored by the model.
 
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const ext = fileURLToPath(new URL("../dist/", import.meta.url));
-const out = fileURLToPath(new URL("../store/captures/activity.png", import.meta.url));
+const mac = process.argv.includes("--mac");
+const out = fileURLToPath(new URL(mac ? "../store/captures/mac/activity.png" : "../store/captures/activity.png", import.meta.url));
+if (mac) mkdirSync(fileURLToPath(new URL("../store/captures/mac/", import.meta.url)), { recursive: true });
 const outPage = fileURLToPath(new URL("../store/captures/activity-page.png", import.meta.url));
 if (!existsSync(join(ext, "manifest.json"))) throw new Error("no dist/: run npm run build first");
 
@@ -49,7 +52,7 @@ const context = await chromium.launchPersistentContext(profile, {
   channel: "chromium",
   headless: true,
   viewport: { width: 900, height: 900 },
-  deviceScaleFactor: 2,
+  deviceScaleFactor: mac ? 2.25 : 2,
   colorScheme: "light",
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
@@ -63,15 +66,17 @@ try {
   await page.locator("#by-site").check();
   await page.locator("#sites-table table").waitFor();
   await page.waitForTimeout(300);
-  await page.locator("#activity-section").screenshot({ path: out, scale: "css" });
-  const big = await context.newPage();
-  await big.setViewportSize({ width: 700, height: 760 });
-  await big.goto(page.url());
-  await big.locator("#span button", { hasText: "Last 7 days" }).click();
-  await big.locator("#by-site").check();
-  await big.locator("#sites-table table").waitFor();
-  await big.waitForTimeout(300);
-  await big.screenshot({ path: outPage, scale: "device" });
+  await page.locator("#activity-section").screenshot({ path: out, scale: mac ? "device" : "css" });
+  if (!mac) {
+    const big = await context.newPage();
+    await big.setViewportSize({ width: 700, height: 760 });
+    await big.goto(page.url());
+    await big.locator("#span button", { hasText: "Last 7 days" }).click();
+    await big.locator("#by-site").check();
+    await big.locator("#sites-table table").waitFor();
+    await big.waitForTimeout(300);
+    await big.screenshot({ path: outPage, scale: "device" });
+  }
   console.log(`  ${events.length} example events; written ${out}`);
 } finally {
   await context.close();
