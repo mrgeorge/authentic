@@ -105,6 +105,16 @@ describe("the Safari build", () => {
     const engine = { AUTHENTIC_TVMJS: join(tmp, "tvmjs.bundle.js"), AUTHENTIC_MLC_WASM: join(tmp, "model.wasm") };
     expect(() => build({ ...engine, AUTHENTIC_BROWSER: "safari", AUTHENTIC_DIST: join(tmp, "safari-unpadded") })).toThrow(/compiled with pool_mask/);
   });
+
+  it("waits for the GPU after each model call, where the other builds don't", () => {
+    // __SAFARI__ folds settle (src/engine/host.ts) to a wait in Safari, whose WebKit kills the GPU process over 3 s of
+    // queued work, and to nothing elsewhere
+    const waits = /settle = async \(\) => \{\s*await dev\.sync\(\);\s*\}/;
+    expect(readFileSync(join(tmp, "safari", "background.js"), "utf8")).toMatch(waits);
+    expect(readFileSync(join(tmp, "firefox", "background.js"), "utf8")).toMatch(/settle = async \(\) => \{\s*\}/);
+    expect(readFileSync(join(tmp, "edge", "offscreen.js"), "utf8")).not.toMatch(waits);
+    expect(readFileSync(join(tmp, "share", "offscreen.js"), "utf8")).not.toMatch(waits);
+  });
 });
 
 // Firefox, Edge and Safari carry the engine but not the weights, which the offscreen document (Edge) or the background

@@ -14,6 +14,10 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+- **Safari: long texts no longer crash it.** The experimental Safari build lost its GPU on texts of about 385 tokens
+  and more while another program was using the GPU. It now waits for each step of the model to finish before
+  sending the next, so Safari's 3-second limit on queued GPU work isn't reached. Scores are unchanged.
+
 ## 0.3.21 (2026-12-17)
 
 - **Lighter, quicker model load.** The weights now stream onto the GPU a piece at a time. In Safari, a load from the
