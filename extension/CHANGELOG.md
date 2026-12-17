@@ -14,15 +14,14 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+## 0.3.22 (2026-12-17)
+
 - **Safari: long texts no longer crash it.** The experimental Safari build lost its GPU on texts of about 385 tokens
   and more while another program was using the GPU. It now waits for each step of the model to finish before
   sending the next, so Safari's 3-second limit on queued GPU work isn't reached. Scores are unchanged.
 - **Less memory on the first load.** Downloading the weights reuses its buffers instead of making new ones for
   every file. In Safari, the first load peaked at about 1.6 GB of memory instead of up to 4.4 GB, and no longer
   leaves up to 1.3 GB behind.
-
-## 0.3.21 (2026-12-17)
-
 - **Lighter, quicker model load.** The weights now stream onto the GPU a piece at a time. In Safari, a load from the
   cache peaked at about 1.8 GB of memory instead of 6.4–6.8 GB, and took about 7.5 s instead of 11 s. Scores are
   unchanged.
@@ -34,6 +33,8 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
   scored and counted in Activity; they just get no badge and no highlights. All verdicts show by default.
 - **Advanced settings.** The options page has an Advanced section with "Show badges for" and "Always show
   highlights". "Always show highlights" moved there from the popup.
+
+Includes the test build 0.3.21, which wasn't released to the stores.
 
 ## 0.3.20 (2026-12-15)
 
