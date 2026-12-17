@@ -6,7 +6,9 @@ Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/
 or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/).
 Microsoft Edge has its own build for Edge Add-ons, not listed for now (`store/edge/listing.md` says why); Edge
 installs the Chrome Web Store one. It is one extension with a download for each browser; this page is about building and running it
-yourself. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+yourself. What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and how a version is built, tested and
+sent to the stores is in [RELEASING.md](RELEASING.md). Candidates for testing are on the repository's
+[releases page](https://github.com/mrgeorge/authentic/releases).
 
 It needs WebGPU and a GPU that supports 16-bit floats in WebGPU (Macs with Apple silicon, most recent Windows and
 ChromeOS machines), with about 1 GB of GPU memory. In Chrome and Edge that means version 120 or later. Firefox turns
@@ -301,6 +303,9 @@ switched on from the popup, which asks Firefox for access to each.
 
 ### Submitting it to Mozilla
 
+A release does this for you ([RELEASING.md](RELEASING.md)): it builds the package from the tagged commit and the
+stores workflow uploads it. The steps below are what it runs, for building one by hand.
+
 ```bash
 cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run package:firefox
 ```
@@ -347,6 +352,9 @@ profile, loads them and scores two posts. Both run in Playwright's Chromium, not
 extension and WebGPU code.
 
 ### Submitting it to Microsoft
+
+A release does this for you ([RELEASING.md](RELEASING.md)): it builds the package from the tagged commit and the
+stores workflow uploads it. The steps below are what it runs, for building one by hand.
 
 ```bash
 cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run package:edge

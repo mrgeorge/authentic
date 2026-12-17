@@ -3,13 +3,14 @@
 > Written with Claude Code.
 
 What changed in each version of the Authentic extension, newest first. One version covers every build: Chrome,
-Firefox and Edge. A release bumps the version in `manifest.json`, `package.json` and `package-lock.json` together,
-and adds its entry here (`AGENTS.md`, "The extension"). The popup and the options page show the version. Changes
-that have landed but aren't in a released version yet go under "Pending next release"; the release turns that
-section into its version's entry.
+Firefox and Edge. The popup and the options page show the version. Changes that have landed but aren't in a version
+yet go under "Pending next release"; `npm run release -- prepare` turns that section into the next version's entry
+([RELEASING.md](RELEASING.md)). Each version's packages, and whether the stores have it, are on its GitHub release,
+tagged `extension-v<version>`.
 
 Entries before 0.3.18 come from the development history, which isn't public. Dates are when the version was
-committed, not when a store published it.
+committed, not when a store published it. When releases started going through GitHub, the Chrome Web Store had 0.3.20
+and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
