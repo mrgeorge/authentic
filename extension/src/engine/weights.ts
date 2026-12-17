@@ -58,6 +58,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** A failure that trying again won't fix (a missing file, a wrong checksum, the load canceled). */
 class Fatal extends Error {}
 
+/**
+ * A download worker's buffer, which it reuses for every file it handles: a file's bytes are gathered there to check
+ * their SHA-256 before they go in the cache. Safari (27.2) left a whole-file buffer per file uncollected after the
+ * first load, 1.1 GB in all, which kept a page that had downloaded the weights at 3.0 to 3.9 GB, near the 4 GB at
+ * which WebKit stops it. With one buffer per worker, grown to the largest file the worker gets, and the largest files
+ * first, the four buffers hold about 350 MB. Reusing one is safe once `cache.put` has resolved, since
+ * `new Response(bytes)` takes a copy of the bytes.
+ */
+export interface Scratch {
+  bytes: Uint8Array<ArrayBuffer>;
+}
+
 /** One file's download so far: its bytes, how many have come, and whether they came in more than one try. */
 interface InFlight {
   bytes: Uint8Array<ArrayBuffer>;
@@ -72,16 +84,16 @@ interface InFlight {
 export class VerifiedCache {
   private open?: Promise<Cache>;
   private pending = new Map<string, Promise<void>>();
-  private io: { fetch: typeof fetch; caches: CacheStorage };
+  private io: { fetch: typeof fetch; caches: CacheStorage; alloc: (size: number) => Uint8Array<ArrayBuffer> };
   private policy: DownloadPolicy;
 
   constructor(
     readonly base: string,
     readonly files: Record<string, PinnedFile>,
     private scope: string,
-    io: Partial<{ fetch: typeof fetch; caches: CacheStorage } & DownloadPolicy> = {},
+    io: Partial<{ fetch: typeof fetch; caches: CacheStorage; alloc: (size: number) => Uint8Array<ArrayBuffer> } & DownloadPolicy> = {},
   ) {
-    this.io = { fetch: io.fetch ?? ((...a) => fetch(...a)), caches: io.caches ?? caches };
+    this.io = { fetch: io.fetch ?? ((...a) => fetch(...a)), caches: io.caches ?? caches, alloc: io.alloc ?? ((n) => new Uint8Array(n)) };
     this.policy = { ...DOWNLOAD_POLICY, ...Object.fromEntries(Object.entries(io).filter(([k]) => k in DOWNLOAD_POLICY)) };
   }
 
@@ -117,11 +129,12 @@ export class VerifiedCache {
   }
 
   /** Downloads one file and keeps it only if its size and SHA-256 match. Concurrent calls for a file share one
-   * download. `onBytes` hears of bytes as they come, and of a negative count when a download starts over. */
-  download(url: string, signal?: AbortSignal, onBytes: (n: number) => void = () => {}): Promise<void> {
+   * download. `onBytes` hears of bytes as they come, and of a negative count when a download starts over. `scratch`
+   * is the buffer to gather the bytes in, grown if the file needs more; without it the download gets its own. */
+  download(url: string, signal?: AbortSignal, onBytes: (n: number) => void = () => {}, scratch?: Scratch): Promise<void> {
     let p = this.pending.get(url);
     if (!p) {
-      p = this.fetchChecked(url, signal, onBytes).finally(() => this.pending.delete(url));
+      p = this.fetchChecked(url, signal, onBytes, scratch ?? { bytes: new Uint8Array(0) }).finally(() => this.pending.delete(url));
       this.pending.set(url, p);
     }
     return p;
@@ -135,11 +148,12 @@ export class VerifiedCache {
    * from byte 0; a file pieced together from several tries whose SHA-256 doesn't match is downloaded once more in
    * one go before the load fails.
    */
-  private async fetchChecked(url: string, signal: AbortSignal | undefined, onBytes: (n: number) => void) {
+  private async fetchChecked(url: string, signal: AbortSignal | undefined, onBytes: (n: number) => void, scratch: Scratch) {
     const { name, want } = this.pinnedFile(url);
     const cache = await this.cache();
     await cache.delete(url); // whatever was there is not trusted
-    const part: InFlight = { bytes: new Uint8Array(want.size), have: 0, resumed: false };
+    if (scratch.bytes.length < want.size) scratch.bytes = this.io.alloc(want.size);
+    const part: InFlight = { bytes: scratch.bytes.subarray(0, want.size), have: 0, resumed: false };
     const restart = () => {
       onBytes(-part.have);
       Object.assign(part, { have: 0, resumed: false });
@@ -271,7 +285,8 @@ export class VerifiedCache {
   }
 
   /**
-   * Downloads every pinned file the cache doesn't hold yet, `PARALLEL` at a time, largest first. `onProgress` hears
+   * Downloads every pinned file the cache doesn't hold yet, `PARALLEL` at a time, largest first, each worker in its
+   * one reused buffer (`Scratch`). `onProgress` hears
    * the bytes so far and the bytes to download. Returns how many bytes it downloaded (0: all were cached). After a
    * failure it starts no more files, lets the ones under way finish, and throws the first error.
    */
@@ -285,9 +300,10 @@ export class VerifiedCache {
     let failed = false;
     onProgress(0, total);
     const worker = async () => {
+      const scratch: Scratch = { bytes: new Uint8Array(0) };
       for (let name; !failed && (name = missing.shift()) !== undefined; ) {
         try {
-          await this.download(this.base + name, signal, (n) => onProgress((done += n), total));
+          await this.download(this.base + name, signal, (n) => onProgress((done += n), total), scratch);
         } catch (e) {
           failed = true;
           throw e;
