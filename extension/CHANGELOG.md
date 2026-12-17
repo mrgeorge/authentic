@@ -16,6 +16,9 @@ committed, not when a store published it.
 - **Lighter, quicker model load.** The weights now stream onto the GPU a piece at a time. In Safari, a load from the
   cache peaked at about 1.8 GB of memory instead of 6.4–6.8 GB, and took about 7.5 s instead of 11 s. Scores are
   unchanged.
+- **Less memory on the first load.** Downloading the weights reuses its buffers instead of making new ones for
+  every file. In Safari, the first load peaked at about 1.6 GB of memory instead of up to 4.4 GB, and no longer
+  leaves up to 1.3 GB behind.
 - **Choose which badges show.** A new "Show badges for" list in the options page lets you untick any verdict, for
   instance "Reads as human", "Unclear" and "Too short to tell" to see only the AI ones. Those texts are still
   scored and counted in Activity; they just get no badge and no highlights. All verdicts show by default.

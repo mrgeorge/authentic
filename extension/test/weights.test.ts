@@ -341,6 +341,33 @@ describe("VerifiedCache", () => {
     expect(f.memory.entries.get(BASE + "params_shard_5.bin")!.body).toEqual(contents["params_shard_5.bin"]);
   });
 
+  it("reads a byte stream into one buffer it hands back, not a new one per piece", async () => {
+    // a body that, like Safari's and Chrome's fetch, is a byte stream: it fills the reader's buffer in pieces
+    const b = bytes(3_000_000, 5);
+    const given: number[] = [];
+    let at = 0;
+    const body = new ReadableStream({
+      type: "bytes",
+      pull(c) {
+        const view = c.byobRequest?.view;
+        if (!view) throw new Error("expected a BYOB read");
+        given.push(view.byteLength);
+        const n = Math.min(400_000, view.byteLength, b.length - at);
+        new Uint8Array(view.buffer, view.byteOffset, n).set(b.subarray(at, at + n));
+        at += n;
+        c.byobRequest!.respond(n);
+        if (at === b.length) c.close();
+      },
+    });
+    const f = folder({ "params_shard_0.bin": b });
+    f.serve.set("params_shard_0.bin", () => new Response(body));
+    await f.cache.ensureAll();
+    expect(f.memory.entries.get(BASE + "params_shard_0.bin")!.body).toEqual(b);
+    // every read offered the whole 1 MB buffer back
+    expect(given.length).toBe(Math.ceil(b.length / 400_000));
+    expect(new Set(given)).toEqual(new Set([1 << 20]));
+  });
+
   it("resumes a cut-off file in a reused buffer without the bytes of the file before it", async () => {
     // four larger files fill the four buffers; the fifth reuses one of them, and its first try is cut off and resumed
     const contents = Object.fromEntries([800, 700, 650, 600].map((n, i) => [`params_shard_${i}.bin`, bytes(n, i + 3)]));

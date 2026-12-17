@@ -34,6 +34,7 @@ export const HOSTED_WEIGHTS = /* @__PURE__ */ hostedUrl(PINNED);
 /** The cache entry's header that holds the SHA-256 its bytes were checked against. */
 export const VERIFIED_HEADER = "x-authentic-sha256";
 const PARALLEL = 4; // downloads at a time, as tvmjs does
+const CHUNK = 1 << 20; // the buffer a download reads a byte stream into
 
 /** How downloads cope with a bad connection; tests shorten the waits. */
 export interface DownloadPolicy {
@@ -60,11 +61,12 @@ class Fatal extends Error {}
 
 /**
  * A download worker's buffer, which it reuses for every file it handles: a file's bytes are gathered there to check
- * their SHA-256 before they go in the cache. Safari (27.2) left a whole-file buffer per file uncollected after the
- * first load, 1.1 GB in all, which kept a page that had downloaded the weights at 3.0 to 3.9 GB, near the 4 GB at
- * which WebKit stops it. With one buffer per worker, grown to the largest file the worker gets, and the largest files
- * first, the four buffers hold about 350 MB. Reusing one is safe once `cache.put` has resolved, since
- * `new Response(bytes)` takes a copy of the bytes.
+ * their SHA-256 before they go in the cache. With one buffer per worker, grown to the largest file the worker gets,
+ * and the largest files first, the four buffers hold about 350 MB. Reusing one is safe once `cache.put` has resolved,
+ * since `new Response(bytes)` takes a copy of the bytes. The network's pieces are read into a reused buffer too
+ * (`fetchFrom`). With a new buffer for every file and every piece, Safari (27.2) sometimes left up to 1.3 GB of them
+ * uncollected after the first load: in five runs the page peaked at 1.6 to 4.4 GB and settled at 1.5 to 2.9 GB.
+ * With the reused buffers it peaked at 1.55 to 1.60 GB and settled at 1.54 GB, as a load from the cache does.
  */
 export interface Scratch {
   bytes: Uint8Array<ArrayBuffer>;
@@ -224,7 +226,7 @@ export class VerifiedCache {
         abort.abort();
       }, this.policy.stallMs);
     };
-    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | ReadableStreamBYOBReader | undefined;
     try {
       watch();
       const from = part.have;
@@ -269,11 +271,22 @@ export class VerifiedCache {
       };
       if (!r.body) add(new Uint8Array(await Promise.race([r.arrayBuffer(), stall])));
       else {
-        reader = r.body.getReader();
+        // A byte stream (as fetch's body is) is read into one 1 MB buffer that each read hands back, rather than the
+        // stream making a new buffer for every piece: those add up to the whole download in garbage (see Scratch).
+        let byob: ReadableStreamBYOBReader | undefined;
+        try {
+          byob = r.body.getReader({ mode: "byob" });
+        } catch {
+          // not a byte stream: a new buffer for each piece
+        }
+        reader = byob ?? r.body.getReader();
+        let chunk = new ArrayBuffer(CHUNK);
         for (;;) {
-          const { done, value } = await Promise.race([reader.read(), stall]);
+          const read = byob ? byob.read(new Uint8Array(chunk)) : (reader as ReadableStreamDefaultReader<Uint8Array>).read();
+          const { done, value } = await Promise.race([read, stall]);
           if (done) break;
           add(value);
+          if (byob) chunk = value.buffer as ArrayBuffer;
         }
       }
       if (part.have !== size) throw new Error(`${name} stopped after ${part.have} of its ${size} bytes`);
