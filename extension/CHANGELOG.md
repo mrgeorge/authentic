@@ -9,8 +9,8 @@ yet go under "Pending next release"; `npm run release -- prepare` turns that sec
 tagged `extension-v<version>`.
 
 Entries before 0.3.18 come from the development history, which isn't public. Dates are when the version was
-committed, not when a store published it. The stores had 0.3.18 when releases started going through GitHub; 0.3.19
-and 0.3.20 were never submitted to one.
+committed, not when a store published it. When releases started going through GitHub, the Chrome Web Store had 0.3.20
+and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
