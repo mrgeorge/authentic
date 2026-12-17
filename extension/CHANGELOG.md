@@ -13,6 +13,9 @@ committed, not when a store published it.
 
 ## Pending next release
 
+- **Lighter, quicker model load.** The weights now stream onto the GPU a piece at a time. In Safari, a load from the
+  cache peaked at about 1.8 GB of memory instead of 6.4–6.8 GB, and took about 7.5 s instead of 11 s. Scores are
+  unchanged.
 - **No badges on calendar events.** Google Calendar and similar web apps no longer get badges beside their event
   chips. The text of a clickable control (a button, link, menu item or tab, however the page builds it) is a
   label, not something to score.

@@ -77,6 +77,12 @@ export function downloadText(done: number, total: number): string {
   return `Downloading the model from huggingface.co: ${mb(done)} of ${mb(total)} MB. Only the first load downloads it; after that it loads from the browser's cache.`;
 }
 
+/** The load's status while the weights go onto the GPU (src/engine/load.ts). */
+export function loadingText(done: number, total: number): string {
+  const mb = (n: number) => Math.round(n / 1e6).toLocaleString("en");
+  return `Loading the model onto the GPU: ${mb(done)} of ${mb(total)} MB`;
+}
+
 const DOWNLOAD_FAILED = "the model's download from huggingface.co failed";
 /** Why the download failed (src/engine/weights.ts). */
 export function downloadFailed(detail: string): string {

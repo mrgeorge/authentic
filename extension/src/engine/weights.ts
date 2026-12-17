@@ -66,7 +66,7 @@ interface InFlight {
 }
 
 /**
- * tvmjs's artifact cache (fetchTensorCache's `artifactCache`) for the pinned weights, which also serves the engine's
+ * The cache of the pinned weights: it downloads them, serves the shards to the loader (`response`, load.ts) and the
  * JSON files. It refuses any file webgpu-weights.json doesn't list.
  */
 export class VerifiedCache {
@@ -321,6 +321,22 @@ export class VerifiedCache {
     if (storetype === "json") return JSON.parse(new TextDecoder().decode(buf));
     if (storetype === "arraybuffer") return buf;
     return new Response(buf);
+  }
+
+  /** The file as a Response, for reading its body as a stream (load.ts), downloading it first if needed. Its bytes
+   * were checked when they were stored; if the body turns out the wrong length, the caller drops it (`damaged`). */
+  async response(url: string, signal?: AbortSignal): Promise<Response> {
+    await this.addToCache(url, undefined, signal);
+    const r = await (await this.cache()).match(url);
+    if (!r?.body) throw await this.damaged(url);
+    return r;
+  }
+
+  /** Drops a cached file found damaged, and returns the error the load fails with (the next one downloads it again). */
+  async damaged(url: string): Promise<Error> {
+    const { name } = this.pinnedFile(url);
+    await (await this.cache()).delete(url).catch(() => {});
+    return new Error(downloadFailed(`the cached ${name} was damaged, so it was removed`));
   }
 
   async hasAllKeys(urls: string[]): Promise<boolean> {
