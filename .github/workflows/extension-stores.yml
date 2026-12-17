@@ -1,0 +1,76 @@
+# Submits an approved extension release to the stores (extension/RELEASING.md). `npm run release -- approve <x.y.z>`
+# starts it; the job then waits until the maintainer approves the `stores` environment, which holds the stores'
+# credentials, so nothing is uploaded without that click. It submits the packages attached to the GitHub release,
+# the same files testers installed, and never builds its own.
+name: Extension stores
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to submit, e.g. 0.3.21 (its release extension-v<version> must be approved)"
+        required: true
+        type: string
+      stores:
+        description: "Stores, comma-separated: chrome, firefox, edge"
+        required: true
+        default: "chrome,firefox"
+        type: string
+
+permissions:
+  contents: write # to record each store's outcome in the release's notes
+
+concurrency:
+  group: extension-stores
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit ${{ inputs.version }} to ${{ inputs.stores }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: stores
+    defaults:
+      run:
+        working-directory: extension
+    env:
+      VERSION: ${{ inputs.version }}
+      STORES: ${{ inputs.stores }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # GitHub creates a missing environment without protection, which would let this job run unapproved
+      - name: Check that the stores environment needs a reviewer
+        working-directory: .
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/stores" --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')
+          if [ "$reviewers" = "0" ]; then echo "::error::The stores environment has no required reviewer (extension/RELEASING.md, Setup)"; exit 1; fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the release's packages
+        run: |
+          gh release download "extension-v$VERSION" --dir "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release" && sha256sum -c SHA256SUMS.txt
+
+      - name: Submit
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: node scripts/stores.mjs submit "$VERSION" --dir "$RUNNER_TEMP/release" --stores "$STORES" --record

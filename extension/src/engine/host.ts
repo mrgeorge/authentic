@@ -212,6 +212,21 @@ async function load(url: string): Promise<Engine> {
     return { doc: Float32Array.from(doc.toArray()), tok: Float32Array.from(tok.toArray()).slice(0, n * 3) };
   };
 
+  /**
+   * In the Safari build, waits for the GPU to finish what has been sent so far; elsewhere does nothing. Safari 27.2's
+   * WebKit kills its GPU process when a command buffer hasn't completed 3 s after it was committed, and that clock runs
+   * while the buffer waits behind earlier work (WebKit bug 333642, fixed in WebKit on 1 December 2026, not in Safari
+   * 27.2). tvmjs puts all the dispatches of a model call into one command buffer, sent at the next copy, and the engine
+   * used to send a window's whole first pass (trunk, base_top and up to four vocab_stats calls) before waiting once.
+   * For a 512-token window on an M4 Pro sharing its GPU with a training job, that pass took 3.7 s: the GPU process
+   * crashed and the page got "map async was not successful". Waiting after each call gives each command buffer the
+   * clock to itself; the longest call, score_top, then took up to 2.7 s. Other browsers skip the waits, which cost 100
+   * ms each in Firefox (fewerSyncs).
+   */
+  const settle = async () => {
+    if (__SAFARI__) await dev.sync();
+  };
+
   /** A GPU array that keeps its buffer for the engine's life: one per input of a padded build (pad.ts), since a
    * buffer made for one call is destroyed at its end. Called inside a scope. */
   const kept = (shape: number[], dtype: string) => tvm.detachFromCurrentScope(tvm.empty(shape, dtype, dev));
@@ -261,19 +276,21 @@ async function load(url: string): Promise<Engine> {
     const parts: [number, number, unknown][] = [];
     if (info.poolMask) {
       // every call at the full chunk length, so its 127 MB of logits reuse one buffer
-      vocabChunks(ids, VOCAB_CHUNK).forEach((c, i) => {
+      for (const [i, c] of vocabChunks(ids, VOCAB_CHUNK).entries()) {
         chunkInputs[i] ??= { positions: kept([VOCAB_CHUNK], "int32"), next: kept([VOCAB_CHUNK], "int32") };
         const k = chunkInputs[i];
         k.positions.copyFrom(c.positions);
         k.next.copyFrom(c.next);
         parts.push([c.start, c.count, tvm.empty([VOCAB_CHUNK, 3], "float32", tvm.cpu()).copyFrom(vocabStats(hb, k.positions, k.next, params))]);
-      });
+        await settle();
+      }
     } else {
       for (let a = 0; a < n - 1; a += VOCAB_CHUNK) {
         const c = Math.min(VOCAB_CHUNK, n - 1 - a);
         const pos = tvm.empty([c], "int32", dev).copyFrom(Int32Array.from({ length: c }, (_, i) => a + i));
         const next = tvm.empty([c], "int32", dev).copyFrom(ids.slice(a + 1, a + 1 + c));
         parts.push([a, c, tvm.empty([c, 3], "float32", tvm.cpu()).copyFrom(vocabStats(hb, pos, next, params))]);
+        await settle();
       }
     }
     await dev.sync();
@@ -290,8 +307,10 @@ async function load(url: string): Promise<Engine> {
       const e3 = embedded(w.ids, w.len);
       open(w.len);
       const h0 = trunk(e3, kv, rnn, params).get(0);
+      await settle();
       const hb = baseTop(h0, kv, rnn, params).get(0);
       close();
+      await settle();
       // its statistics over the vocabulary, a chunk of positions at a time (position t predicts ids[t + 1])
       const f = surprisalFeatures(await statsOf(hb, ids), w.n, info.featureScale);
       // pass 2, LoRA on: the adapted layers again from h0, then the heads with the features

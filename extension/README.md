@@ -6,7 +6,9 @@ Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/
 or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/).
 Microsoft Edge has its own build for Edge Add-ons, not listed for now (`store/edge/listing.md` says why); Edge
 installs the Chrome Web Store one. It is one extension with a download for each browser; this page is about building and running it
-yourself. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+yourself. What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and how a version is built, tested and
+sent to the stores is in [RELEASING.md](RELEASING.md). Candidates for testing are on the repository's
+[releases page](https://github.com/mrgeorge/authentic/releases).
 
 It needs WebGPU and a GPU that supports 16-bit floats in WebGPU (Macs with Apple silicon, most recent Windows and
 ChromeOS machines), with about 1 GB of GPU memory. In Chrome and Edge that means version 120 or later. Firefox turns
@@ -78,7 +80,8 @@ You need Node 22+ (`brew install node`) and the repo's Python env (`uv`).
    sites" in the options page (a domain covers its subdomains), or for every site at once ("All others", in the options page or the popup, which
    greys out the list it covers). There, a page with an `<article>` is read as that article. Any other
    page (a forum, a Q&A page, docs, Wikipedia) is read as **passages**: runs of nearby text of about 180 words,
-   each scored as it scrolls near and rescanned when scrolling stops. Teaser cards and link lists are left out.
+   each scored as it scrolls near and rescanned when scrolling stops. Teaser cards, link lists and the text of
+   clickable controls (buttons, links, menu items and tabs, such as Google Calendar's event chips) are left out.
 
    Hacker News (news.ycombinator.com) is off until you switch it on too, but it has an adapter of its own: a
    submission's text (Ask HN, Show HN) gets its chip after the title, and each comment its chip at the end of
@@ -300,6 +303,9 @@ switched on from the popup, which asks Firefox for access to each.
 
 ### Submitting it to Mozilla
 
+A release does this for you ([RELEASING.md](RELEASING.md)): it builds the package from the tagged commit and the
+stores workflow uploads it. The steps below are what it runs, for building one by hand.
+
 ```bash
 cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run package:firefox
 ```
@@ -346,6 +352,9 @@ profile, loads them and scores two posts. Both run in Playwright's Chromium, not
 extension and WebGPU code.
 
 ### Submitting it to Microsoft
+
+A release does this for you ([RELEASING.md](RELEASING.md)): it builds the package from the tagged commit and the
+stores workflow uploads it. The steps below are what it runs, for building one by hand.
 
 ```bash
 cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .wasm> npm run package:edge
@@ -394,9 +403,15 @@ once a second in a fresh page:
   into one reused 1 MB buffer. With a new buffer for every file and every piece, Safari sometimes left up to 1.3 GB of
   them uncollected: in five runs the page peaked at 1.6–4.4 GB and settled at 1.5–2.9 GB.
 
-A known problem: in a test on 16 December 2026, texts longer than one window (512 tokens) crashed Safari's GPU
-process ("map async was not successful"), with either loader; shorter texts scored as in the earlier test. Untested:
-Macs with less memory, iPhone and iPad, and a packaged app.
+Long texts used to crash Safari's GPU process ("map async was not successful") when another program was using the
+GPU. Safari 27.2 kills it when a batch of GPU work hasn't finished 3 s after it was sent, counting the time the batch
+waits behind earlier work (WebKit bug 333642, fixed in WebKit since, but not in Safari 27.2). The engine sent a
+window's whole first pass at once, and a window padded to 512 tokens (texts of 385 tokens and more) took 3.7 s while a
+training job shared the GPU. So the Safari build waits for the GPU after each model call (`settle` in
+`src/engine/host.ts`). Under the same load, the longest single call then took 2.7 s, and three rounds of 21 test
+texts, long ones included, scored without a crash and exactly as before. A call that takes over 3 s on its own, on a
+slower Mac or a busier GPU, would still crash it. Untested: Macs with less memory, iPhone and iPad, and a packaged
+app.
 
 ## What you'll see
 

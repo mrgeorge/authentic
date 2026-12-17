@@ -1,0 +1,22 @@
+{
+  "chrome": {
+    "name": "Chrome Web Store",
+    "itemId": "cpgmmackaikogdhgkmangkfmlnepbcpg",
+    "url": "https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg",
+    "submit": true
+  },
+  "firefox": {
+    "name": "Firefox Add-ons",
+    "slug": "authentic-detect-ai-text",
+    "guid": "authentic@authentic.mattneligeorge.com",
+    "url": "https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/",
+    "submit": true
+  },
+  "edge": {
+    "name": "Microsoft Edge Add-ons",
+    "crxId": null,
+    "url": null,
+    "submit": false,
+    "why": "Not listed: on hold, store/edge/listing.md. Set crxId and url, and submit to true, once it is."
+  }
+}
