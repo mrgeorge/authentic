@@ -397,9 +397,11 @@ once a second in a fresh page:
 - **From the cache:** a peak of 1.75–1.86 GB, settling at 1.55 GB (1.42 GB of it the model on the GPU). With
   tvmjs's own loader it was 6.4–6.8 GB, 4.2–4.4 GB of that discarded copies of the weights (ArrayBuffers), so
   the engine loads the weights with its own (`src/engine/load.ts`).
-- **The first load,** which downloads the weights: a peak of 3.0 GB (3.9 GB with tvmjs's loader). The download
-  holds each file whole in memory to check its SHA-256, and Safari can leave those 1.1 GB of buffers uncollected
-  for a while after the load.
+- **The first load,** which downloads the weights: a peak of 1.55–1.60 GB, settling at 1.54 GB, as from the
+  cache. The download checks each file's SHA-256 before it goes in the cache, so it gathers the file in memory: each
+  of the four downloads at a time reuses one buffer for all its files (about 350 MB in all), and reads the network
+  into one reused 1 MB buffer. With a new buffer for every file and every piece, Safari sometimes left up to 1.3 GB of
+  them uncollected: in five runs the page peaked at 1.6–4.4 GB and settled at 1.5–2.9 GB.
 
 Long texts used to crash Safari's GPU process ("map async was not successful") when another program was using the
 GPU. Safari 27.2 kills it when a batch of GPU work hasn't finished 3 s after it was sent, counting the time the batch

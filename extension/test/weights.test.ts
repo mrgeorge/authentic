@@ -3,7 +3,7 @@
 // once its size and SHA-256 match.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { HOSTED_WEIGHTS, PINNED, VERIFIED_HEADER, VerifiedCache, hostedUrl, sha256Hex, type PinnedFile } from "../src/engine/weights";
+import { HOSTED_WEIGHTS, PINNED, VERIFIED_HEADER, VerifiedCache, hostedUrl, sha256Hex, type DownloadPolicy, type PinnedFile } from "../src/engine/weights";
 import { DOWNLOAD_SIZE, downloadFailed, engineFailure, isDownloadFailure, loadingTitle } from "../src/shared/wording";
 
 const BASE = "https://huggingface.co/someone/weights/resolve/0123456789abcdef0123456789abcdef01234567/";
@@ -40,7 +40,7 @@ function served(b: Uint8Array, init?: RequestInit): Response {
 /** A weights folder: its files, the pinned list for it, a fake server for it (overridable per file: `serve` gets
  * the request and how many times that file was asked for before), and a cache. Downloads don't wait between tries,
  * and give up on a try after 50 ms without bytes. */
-function folder(contents: Record<string, Uint8Array>, policy = { tries: 3, backoffMs: 0, stallMs: 50 }) {
+function folder(contents: Record<string, Uint8Array>, policy: Partial<DownloadPolicy> = { tries: 3, backoffMs: 0, stallMs: 50 }, alloc?: (n: number) => Uint8Array<ArrayBuffer>) {
   const files: Record<string, PinnedFile> = {};
   for (const [name, b] of Object.entries(contents)) files[name] = { sha256: hex(b), size: b.length };
   const memory = new MemoryCache();
@@ -57,7 +57,7 @@ function folder(contents: Record<string, Uint8Array>, policy = { tries: 3, backo
     return b ? served(b, init) : new Response("not found", { status: 404 });
   }) as typeof fetch;
   const caches = { open: async () => memory } as unknown as CacheStorage;
-  const cache = new VerifiedCache(BASE, files, "test-scope", { fetch: fakeFetch, caches, ...policy });
+  const cache = new VerifiedCache(BASE, files, "test-scope", { fetch: fakeFetch, caches, alloc, ...policy });
   return { files, memory, calls, serve, cache };
 }
 
@@ -317,6 +317,66 @@ describe("VerifiedCache", () => {
     expect(e.message).toMatch(/cached params_shard_1\.bin was damaged, so it was removed/);
     expect(f.memory.entries.has(BASE + "params_shard_1.bin")).toBe(false);
     await expect(f.cache.response(BASE + "params_shard_9.bin")).rejects.toThrow(/not one of the pinned files/);
+  });
+
+  it("gathers each worker's files in one buffer it reuses, grown to the largest file it gets", async () => {
+    // seven files and four workers: the four largest take the four buffers, and the three smaller ones reuse them
+    const sizes = [900, 700, 650, 600, 500, 120, 30];
+    const contents = Object.fromEntries(sizes.map((n, i) => [`params_shard_${i}.bin`, bytes(n, i + 7)]));
+    const allocated: number[] = [];
+    const f = folder(contents, undefined, (n) => (allocated.push(n), new Uint8Array(n)));
+    await f.cache.ensureAll();
+    expect(allocated.sort((a, b) => b - a)).toEqual([900, 700, 650, 600]);
+    // every file kept with its own bytes, though later files were gathered over earlier ones
+    for (const [name, b] of Object.entries(contents)) {
+      const e = f.memory.entries.get(BASE + name)!;
+      expect(e.body).toEqual(b);
+      expect(e.headers.get(VERIFIED_HEADER)).toBe(hex(b));
+    }
+    // a file on its own, outside ensureAll, gets a buffer of its exact size
+    f.memory.entries.clear();
+    allocated.length = 0;
+    await f.cache.download(BASE + "params_shard_5.bin");
+    expect(allocated).toEqual([120]);
+    expect(f.memory.entries.get(BASE + "params_shard_5.bin")!.body).toEqual(contents["params_shard_5.bin"]);
+  });
+
+  it("reads a byte stream into one buffer it hands back, not a new one per piece", async () => {
+    // a body that, like Safari's and Chrome's fetch, is a byte stream: it fills the reader's buffer in pieces
+    const b = bytes(3_000_000, 5);
+    const given: number[] = [];
+    let at = 0;
+    const body = new ReadableStream({
+      type: "bytes",
+      pull(c) {
+        const view = c.byobRequest?.view;
+        if (!view) throw new Error("expected a BYOB read");
+        given.push(view.byteLength);
+        const n = Math.min(400_000, view.byteLength, b.length - at);
+        new Uint8Array(view.buffer, view.byteOffset, n).set(b.subarray(at, at + n));
+        at += n;
+        c.byobRequest!.respond(n);
+        if (at === b.length) c.close();
+      },
+    });
+    const f = folder({ "params_shard_0.bin": b });
+    f.serve.set("params_shard_0.bin", () => new Response(body));
+    await f.cache.ensureAll();
+    expect(f.memory.entries.get(BASE + "params_shard_0.bin")!.body).toEqual(b);
+    // every read offered the whole 1 MB buffer back
+    expect(given.length).toBe(Math.ceil(b.length / 400_000));
+    expect(new Set(given)).toEqual(new Set([1 << 20]));
+  });
+
+  it("resumes a cut-off file in a reused buffer without the bytes of the file before it", async () => {
+    // four larger files fill the four buffers; the fifth reuses one of them, and its first try is cut off and resumed
+    const contents = Object.fromEntries([800, 700, 650, 600].map((n, i) => [`params_shard_${i}.bin`, bytes(n, i + 3)]));
+    const small = bytes(500, 9);
+    const f = folder({ ...contents, "params_shard_4.bin": small }, undefined, (n) => new Uint8Array(n).fill(0xee));
+    f.serve.set("params_shard_4.bin", (init, n) => (n === 0 ? cutOff(small, 200) : served(small, init)));
+    await f.cache.ensureAll();
+    expect(f.memory.entries.get(BASE + "params_shard_4.bin")!.body).toEqual(small);
+    expect(rangeFrom(f.calls.filter((c) => c.url.endsWith("params_shard_4.bin"))[1].init)).toBe(200);
   });
 
   it("shares one download between concurrent requests for a file", async () => {
