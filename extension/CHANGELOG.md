@@ -14,6 +14,8 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+## 0.3.21 (2026-12-17)
+
 - **Lighter, quicker model load.** The weights now stream onto the GPU a piece at a time. In Safari, a load from the
   cache peaked at about 1.8 GB of memory instead of 6.4–6.8 GB, and took about 7.5 s instead of 11 s. Scores are
   unchanged.
