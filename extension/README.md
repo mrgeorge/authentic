@@ -392,9 +392,15 @@ once a second in a fresh page:
   holds each file whole in memory to check its SHA-256, and Safari can leave those 1.1 GB of buffers uncollected
   for a while after the load.
 
-A known problem: in a test on 16 December 2026, texts longer than one window (512 tokens) crashed Safari's GPU
-process ("map async was not successful"), with either loader; shorter texts scored as in the earlier test. Untested:
-Macs with less memory, iPhone and iPad, and a packaged app.
+Long texts used to crash Safari's GPU process ("map async was not successful") when another program was using the
+GPU. Safari 27.2 kills it when a batch of GPU work hasn't finished 3 s after it was sent, counting the time the batch
+waits behind earlier work (WebKit bug 333642, fixed in WebKit since, but not in Safari 27.2). The engine sent a
+window's whole first pass at once, and a window padded to 512 tokens (texts of 385 tokens and more) took 3.7 s while a
+training job shared the GPU. So the Safari build waits for the GPU after each model call (`settle` in
+`src/engine/host.ts`). Under the same load, the longest single call then took 2.7 s, and three rounds of 21 test
+texts, long ones included, scored without a crash and exactly as before. A call that takes over 3 s on its own, on a
+slower Mac or a busier GPU, would still crash it. Untested: Macs with less memory, iPhone and iPad, and a packaged
+app.
 
 ## What you'll see
 

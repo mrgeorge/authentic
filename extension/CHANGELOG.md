@@ -13,6 +13,9 @@ committed, not when a store published it.
 
 ## Pending next release
 
+- **Safari: long texts no longer crash it.** The experimental Safari build lost its GPU on texts of about 385 tokens
+  and more while another program was using the GPU. It now waits for each step of the model to finish before
+  sending the next, so Safari's 3-second limit on queued GPU work isn't reached. Scores are unchanged.
 - **Lighter, quicker model load.** The weights now stream onto the GPU a piece at a time. In Safari, a load from the
   cache peaked at about 1.8 GB of memory instead of 6.4–6.8 GB, and took about 7.5 s instead of 11 s. Scores are
   unchanged.

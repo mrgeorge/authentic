@@ -210,6 +210,7 @@ const options = {
     __FIREFOX__: String(firefox),
     __DOWNLOAD__: String(download),
     __PAD__: String(pad),
+    __SAFARI__: String(safari),
     ...(mv2 ? { chrome: "browser" } : {}),
   },
   plugins: mv2 ? [engineInline] : [],
