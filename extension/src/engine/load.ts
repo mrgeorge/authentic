@@ -1,12 +1,13 @@
 // Loading the weights onto the GPU, a shard at a time, as a stream. tvmjs's own loader (fetchTensorCache) reads each
-// shard into an ArrayBuffer, slices out a copy of every tensor, and copies that again into the WebAssembly heap
-// before it goes to the GPU. Those copies are garbage the moment a tensor is on the GPU, but Safari doesn't collect
-// them quickly enough: loading the 1 GB of weights took its extension page past 4 GB (2.7 GB of it ArrayBuffers),
-// where WebKit kills a page. Here a shard's bytes go from the response's stream into one reused staging buffer, and
-// from there to the GPU (writeBuffer copies them when it is called), so the page holds little more than the
-// staging buffer and the stream's pieces in flight. The tensors and their names end up in tvmjs's tensor cache,
-// as fetchTensorCache leaves them, and their bytes are the same: tvmjs's decode (ArrayDecodeStorage in TVM's
-// web/emcc/wasm_runtime.cc) widens a float32 tensor stored as bfloat16 and copies every other tensor as it is.
+// shard into an ArrayBuffer, slices out a copy of every tensor, and copies that again into the WebAssembly heap before
+// it goes to the GPU. Those copies are garbage the moment a tensor is on the GPU, but a browser need not collect them
+// quickly. Safari didn't, when we tried an experimental Safari build (since dropped): loading the 1 GB of weights took
+// its extension page past 4 GB (2.7 GB of it ArrayBuffers), where WebKit kills a page. Every browser loads this way,
+// for a lower peak. Here a shard's bytes go from the response's stream into one reused staging buffer, and from there
+// to the GPU (writeBuffer copies them when it is called), so the page holds little more than the staging buffer and the
+// stream's pieces in flight. The tensors and their names end up in tvmjs's tensor cache, as fetchTensorCache leaves
+// them, and their bytes are the same: tvmjs's decode (ArrayDecodeStorage in TVM's web/emcc/wasm_runtime.cc) widens a
+// float32 tensor stored as bfloat16 and copies every other tensor as it is.
 
 /** A tensor of a shard, as tensor-cache.json lists it. */
 export interface TensorRecord {
@@ -186,7 +187,8 @@ export class ShardWriter<T> {
 
 /** The pieces of a response's body. Where the browser can (a byte stream), they are read into one reused buffer
  * rather than each piece being a new one; each piece is only good until the next is asked for. A caller that stops
- * early (an error, or `break`) cancels the rest of the body, since Safari keeps an unread body in memory. */
+ * early (an error, or `break`) cancels the rest of the body, since a browser may keep an unread body in memory
+ * (Safari 27.2 did, in testing). */
 export async function* pieces(body: ReadableStream<Uint8Array>, size = 1 << 20): AsyncGenerator<Uint8Array> {
   let byob: ReadableStreamBYOBReader | null = null;
   try {

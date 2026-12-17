@@ -64,9 +64,11 @@ class Fatal extends Error {}
  * their SHA-256 before they go in the cache. With one buffer per worker, grown to the largest file the worker gets,
  * and the largest files first, the four buffers hold about 350 MB. Reusing one is safe once `cache.put` has resolved,
  * since `new Response(bytes)` takes a copy of the bytes. The network's pieces are read into a reused buffer too
- * (`fetchFrom`). With a new buffer for every file and every piece, Safari (27.2) sometimes left up to 1.3 GB of them
- * uncollected after the first load: in five runs the page peaked at 1.6 to 4.4 GB and settled at 1.5 to 2.9 GB.
- * With the reused buffers it peaked at 1.55 to 1.60 GB and settled at 1.54 GB, as a load from the cache does.
+ * (`fetchFrom`). This was measured in Safari 27.2, while we tried an experimental Safari build (since dropped), and
+ * holds the peak down in every browser. With a new buffer for every file and every piece, Safari sometimes left up
+ * to 1.3 GB of them uncollected after the first load: in five runs the page peaked at 1.6 to 4.4 GB and settled at
+ * 1.5 to 2.9 GB. With the reused buffers it peaked at 1.55 to 1.60 GB and settled at 1.54 GB, as a load from the
+ * cache does.
  */
 export interface Scratch {
   bytes: Uint8Array<ArrayBuffer>;
@@ -122,8 +124,9 @@ export class VerifiedCache {
     const cache = await this.cache();
     const r = await cache.match(url);
     if (!r) return false;
-    // Only the header is read, so let the body go: Safari (27.2) never frees the unread body of a cached response,
-    // and every load checks all 30 files, which held 1.1 GB in the page for as long as it lived.
+    // Only the header is read, so let the body go: a browser may never free the unread body of a cached response
+    // (Safari 27.2 didn't, in testing), and every load checks all 30 files, which held 1.1 GB in the page for as long
+    // as it lived.
     await r.body?.cancel().catch(() => {});
     if (r.headers.get(VERIFIED_HEADER) === want.sha256) return true;
     await cache.delete(url);

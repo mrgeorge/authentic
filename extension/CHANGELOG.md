@@ -14,6 +14,10 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+- **No more Safari zip.** Releases no longer include the experimental Safari build, which is no longer made. Safari
+  takes extensions only inside a signed macOS app, which needs Apple's paid developer program. Chrome, Firefox and
+  Edge are unchanged.
+
 ## 0.3.22 (2026-12-17)
 
 - **Safari: long texts no longer crash it.** The experimental Safari build lost its GPU on texts of about 385 tokens

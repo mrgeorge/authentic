@@ -142,8 +142,8 @@ top in float32.
   more input, `pool_bias`: 0 at real tokens and -1e30 at padding, added to the attention pooling's logits. The
   extension then pads every window with token 0 to 128, 256, 384 or 512 tokens, and calls `vocab_stats` on whole
   128-position chunks. Without fixed lengths, tvmjs's pooled allocator kept a new set of GPU buffers for every
-  window length; Safari keeps destroyed buffers' memory too long to empty the pool, and went past its 4 GB limit
-  (`extension/src/engine/pad.ts`). The padding is exact in principle: the model is causal, the token head reads
+  window length; WebKit keeps destroyed buffers' memory too long to empty the pool, and an extension page went past
+  its 4 GB limit (`extension/src/engine/pad.ts`). The padding is exact in principle: the model is causal, the token head reads
   only the real rows, and the bias masks the pooling as training does (train.Detector). The weights don't change,
   only the wasm, but check a new build with `check_v1j.sh` before shipping it, and keep the json and the wasm
   together: an engine given a flag the wasm wasn't compiled with calls it with the wrong arguments.
@@ -151,9 +151,8 @@ top in float32.
   cuts and the 742 splices, window scores moved by at most 2.1e-08 against the unpadded build, and every accuracy
   figure and the refit threshold came out the same. The cost is speed: the padded positions are computed too.
   In Chrome on an M4 Pro, the 60-post feed took 41.7 s, against 34.8 s unpadded.
-  So the published build leaves `pool_mask` off. Chrome and Firefox don't need the padding, and the flag is for a
-  Safari build (`AUTHENTIC_BROWSER=safari`), which turns padding on in its own package rather than through the
-  shared json, and refuses a wasm compiled without the bias (`extension/README.md`, "Safari").
+  So the published build leaves `pool_mask` off: Chrome, Firefox and Edge don't need the padding. The flag stays
+  for a browser that does (`extension/README.md`, "Fixed window lengths").
 - **Features.** `extension/src/engine/surprisal.ts` turns the stats into the 6 token features and 6 window stats
   (train.surprisal_features). Its parity fixture comes from `extension/scripts/make_parity.py`.
 - **The check.** `zsh check_v1j.sh` is one command, and it waits for a free GPU before each GPU step.
