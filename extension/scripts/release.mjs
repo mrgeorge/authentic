@@ -13,8 +13,8 @@
 //                                      `stores` environment on GitHub before it uploads anything.
 //   status                             what's pending, every candidate and release, and what each store has live.
 //
-// Builds need the engine files (build.mjs): AUTHENTIC_TVMJS, AUTHENTIC_MLC_WASM, AUTHENTIC_MLC_WEIGHTS, and
-// AUTHENTIC_MLC_WASM_PADDED for Safari. Unset, they default to the main checkout's runs/mlc/ (DEFAULTS below).
+// Builds need the engine files (build.mjs): AUTHENTIC_TVMJS, AUTHENTIC_MLC_WASM and AUTHENTIC_MLC_WEIGHTS. Unset,
+// they default to the main checkout's runs/mlc/ (DEFAULTS below).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -48,7 +48,6 @@ const DEFAULTS = {
   AUTHENTIC_TVMJS: "runs/mlc/tvmjs.bundle.js",
   AUTHENTIC_MLC_WASM: "runs/mlc/v1j/v1j-webgpu.wasm",
   AUTHENTIC_MLC_WEIGHTS: "runs/mlc/v1j/q4",
-  AUTHENTIC_MLC_WASM_PADDED: "runs/mlc/v1j-pad/v1j-pad-webgpu.wasm",
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const fail = (msg) => {
@@ -114,8 +113,7 @@ function engineInputs() {
   for (const [k, rel] of Object.entries(DEFAULTS)) {
     const path = process.env[k] ? resolve(process.env[k]) : join(mainRoot, rel);
     if (existsSync(path)) inputs[k] = path;
-    else if (k !== "AUTHENTIC_MLC_WASM_PADDED") fail(`${k}: ${path} doesn't exist (set ${k} to the file)`);
-    else console.warn(`No padded wasm at ${path}: the release will have no Safari build (set AUTHENTIC_MLC_WASM_PADDED).`);
+    else fail(`${k}: ${path} doesn't exist (set ${k} to the file)`);
   }
   return inputs;
 }
@@ -155,7 +153,6 @@ async function publish(version, { smoke = true, dryRun = false } = {}) {
     build({ AUTHENTIC_FLAVOR: "share", AUTHENTIC_MLC_WEIGHTS: inputs.AUTHENTIC_MLC_WEIGHTS });
     build({ AUTHENTIC_BROWSER: "firefox" });
     build({ AUTHENTIC_BROWSER: "edge" });
-    if (inputs.AUTHENTIC_MLC_WASM_PADDED) build({ AUTHENTIC_BROWSER: "safari", AUTHENTIC_MLC_WASM: inputs.AUTHENTIC_MLC_WASM_PADDED });
     run("node", ["scripts/source-archive.mjs"], { cwd: dir });
     if (smoke) {
       // no GPU needed: permissions, popup, and the message when WebGPU is missing (README, "Sharing it")

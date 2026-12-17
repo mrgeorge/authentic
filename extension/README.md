@@ -162,9 +162,9 @@ model" with a bar that fills, and the popup has a bar too (`watchLoad` in `src/b
 - **Fixed window lengths.** A build whose `authentic-model.json` sets `pool_mask` runs every window padded to 128,
   256, 384 or 512 tokens, with the padding masked out of the pooling, so tvmjs reuses its GPU buffers instead of
   allocating new ones for each window length (`src/engine/pad.ts`, `tools/mlc/README.md` section 5). Older
-  builds run each window at its own length. Padding costs speed (about 20% in Chrome), so it is meant for Safari,
-  where memory runs out without it ("Safari", below): the Safari build always pads, and the published Chrome, Firefox
-  and Edge builds leave it off.
+  builds run each window at its own length. Padding costs speed (about 20% in Chrome), so the published Chrome,
+  Firefox and Edge builds leave it off. It is for a browser that keeps a destroyed GPU buffer's memory too long, as
+  WebKit does, where the GPU memory would otherwise grow with every new window length.
 - **Which run, and its bands.** The weights folder's `authentic-model.json` (`tools/mlc/README.md`, section 5)
   names the run and its text form, and holds its verdict rules:
   - **Calibrated bands (v1-j).** These are the server's rules, fitted on this build's own 4-bit scores by
@@ -363,55 +363,6 @@ cd extension && AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<model .was
 That builds `dist-edge/` and packs it as `release/authentic-edge-<version>.zip`, about 1.2 MB, the file to upload in
 Microsoft Partner Center. It warns if the zip is over 35 MB. `store/edge/listing.md` has the listing's fields, the
 certification notes and the privacy policy's Edge paragraph. Publishing on Edge Add-ons is free.
-
-## Safari
-
-An experimental build for Safari 26 and later on macOS. It isn't published anywhere: Safari takes extensions only
-inside a macOS app, made and signed with Xcode.
-
-```bash
-cd extension && AUTHENTIC_BROWSER=safari AUTHENTIC_TVMJS=<tvmjs.bundle.js> AUTHENTIC_MLC_WASM=<padded model .wasm> npm run build
-```
-
-It is the Firefox build ("Firefox", above) with two differences:
-
-- **Same shape as Firefox's.** Manifest V2, the engine in a persistent background page, the `browser` namespace, and
-  the weights downloaded from Hugging Face on first use. Safari offers the 10 storage buffers tvmjs asks for, so
-  tvmjs is left as it is.
-- **Always padded.** WebKit kills an extension page that stays above 4 GB. Without fixed window lengths, the
-  engine's GPU memory grows with every new window length, because Safari keeps destroyed buffers until a garbage
-  collection that may not come in time. So `__PAD__` (`src/shared/flavor.d.ts`) turns padding on whatever
-  `authentic-model.json` says. `AUTHENTIC_MLC_WASM` must be a wasm compiled with the pooling bias
-  (`tools/mlc/README.md`, "Fixed window lengths"), and the build refuses one without it.
-
-That builds `dist-safari/`. To try it without Xcode, open Safari's Settings › Advanced, turn on "Show features for
-web developers", then in Settings › Developer click **Add Temporary Extension…** and choose the folder. Safari
-removes a temporary extension when it quits or after 24 hours, and reloading it from Settings deletes its storage,
-so the weights are downloaded again. With Xcode, `xcrun safari-web-extension-converter dist-safari` makes the app
-project. `npm run package:safari` also packs the folder as `release/authentic-safari-<version>.zip`.
-
-In testing (Safari 27.2 on an M4 Pro), it scored like Chrome, and its memory stayed flat at about 2.5 GB over
-114 texts. It is about three times slower than Chrome. The page's memory while loading, measured with `footprint`
-once a second in a fresh page:
-
-- **From the cache:** a peak of 1.75–1.86 GB, settling at 1.55 GB (1.42 GB of it the model on the GPU). With
-  tvmjs's own loader it was 6.4–6.8 GB, 4.2–4.4 GB of that discarded copies of the weights (ArrayBuffers), so
-  the engine loads the weights with its own (`src/engine/load.ts`).
-- **The first load,** which downloads the weights: a peak of 1.55–1.60 GB, settling at 1.54 GB, as from the
-  cache. The download checks each file's SHA-256 before it goes in the cache, so it gathers the file in memory: each
-  of the four downloads at a time reuses one buffer for all its files (about 350 MB in all), and reads the network
-  into one reused 1 MB buffer. With a new buffer for every file and every piece, Safari sometimes left up to 1.3 GB of
-  them uncollected: in five runs the page peaked at 1.6–4.4 GB and settled at 1.5–2.9 GB.
-
-Long texts used to crash Safari's GPU process ("map async was not successful") when another program was using the
-GPU. Safari 27.2 kills it when a batch of GPU work hasn't finished 3 s after it was sent, counting the time the batch
-waits behind earlier work (WebKit bug 333642, fixed in WebKit since, but not in Safari 27.2). The engine sent a
-window's whole first pass at once, and a window padded to 512 tokens (texts of 385 tokens and more) took 3.7 s while a
-training job shared the GPU. So the Safari build waits for the GPU after each model call (`settle` in
-`src/engine/host.ts`). Under the same load, the longest single call then took 2.7 s, and three rounds of 21 test
-texts, long ones included, scored without a crash and exactly as before. A call that takes over 3 s on its own, on a
-slower Mac or a busier GPU, would still crash it. Untested: Macs with less memory, iPhone and iPad, and a packaged
-app.
 
 ## What you'll see
 

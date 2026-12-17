@@ -134,11 +134,6 @@ export function releaseNotes({ version, changes, commit, repo, assets }) {
       `authentic-edge-${version}.zip`,
       "Downloads the weights on first use. Unzip it, turn on Developer mode at `edge://extensions`, and choose **Load unpacked**.",
     ),
-    ...row(
-      "Safari (experimental)",
-      `authentic-safari-${version}.zip`,
-      "Unzip it; in Safari's Settings › Developer, choose **Add Temporary Extension…** and pick the folder.",
-    ),
     "",
     "A GPU with WebGPU is needed (`extension/README.md`). `SHA256SUMS.txt` has each file's checksum. The Firefox source " +
       `archive (\`authentic-firefox-${version}-source.zip\`) is the repository at this commit, for Mozilla's review.`,

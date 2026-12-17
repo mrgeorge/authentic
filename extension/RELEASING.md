@@ -62,8 +62,7 @@ npm run release -- publish 0.3.21
 `publish` checks that `origin/main` is at that version and has its changelog entry, then:
 
 1. checks out `origin/main` into a throwaway worktree and runs `npm ci` there;
-2. builds the Chrome store package (weights inside), Firefox, Edge, Safari (when the padded wasm is there) and the
-   Firefox source archive;
+2. builds the Chrome store package (weights inside), Firefox, Edge and the Firefox source archive;
 3. runs the smoke tests that need no GPU (`e2e/share-smoke.mjs` on the Chrome and Edge builds, `web-ext lint` on
    Firefox's) and checks every package's manifest says the version;
 4. writes `SHA256SUMS.txt`, tags the commit `extension-v<version>`, and creates the GitHub pre-release
@@ -71,10 +70,9 @@ npm run release -- publish 0.3.21
 5. marks any older open candidate superseded.
 
 `--dry-run` does steps 1 to 3 in a scratch folder and posts nothing. The build needs the engine files
-(`build.mjs`): `AUTHENTIC_TVMJS`, `AUTHENTIC_MLC_WASM`, `AUTHENTIC_MLC_WEIGHTS`, and `AUTHENTIC_MLC_WASM_PADDED` for
-Safari. Unset, they default to the main checkout's `runs/mlc/tvmjs.bundle.js`, `runs/mlc/v1j/v1j-webgpu.wasm`,
-`runs/mlc/v1j/q4` and `runs/mlc/v1j-pad/v1j-pad-webgpu.wasm`. The Chrome package is about 1.1 GB, under both the
-Chrome Web Store's 2 GB limit and GitHub's 2 GiB limit per release file.
+(`build.mjs`): `AUTHENTIC_TVMJS`, `AUTHENTIC_MLC_WASM` and `AUTHENTIC_MLC_WEIGHTS`. Unset, they default to the main
+checkout's `runs/mlc/tvmjs.bundle.js`, `runs/mlc/v1j/v1j-webgpu.wasm` and `runs/mlc/v1j/q4`. The Chrome package is
+about 1.1 GB, under both the Chrome Web Store's 2 GB limit and GitHub's 2 GiB limit per release file.
 
 ## Testing a candidate
 

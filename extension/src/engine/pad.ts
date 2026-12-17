@@ -1,10 +1,11 @@
 // Fixed window lengths for the WebGPU engine. tvmjs runs the model with TVM's pooled allocator, which keeps each GPU
 // buffer it frees for reuse by a later request of the same size, and never gives it back. Every distinct window
 // length asks for its own sizes, so scoring posts of varying length kept adding buffers to the pool. Emptying the
-// pool destroys them, and Safari keeps a destroyed buffer's memory until the bind groups that used it are garbage
-// collected, which pushed its extension page past WebKit's 4 GB limit within a few batches. With every window
-// padded to one of a few lengths, the same buffers are reused from the second window of each length on, and none is
-// destroyed.
+// pool destroys them, and WebKit keeps a destroyed buffer's memory until the bind groups that used it are garbage
+// collected, which pushed an extension page past WebKit's 4 GB limit within a few batches. With every window padded
+// to one of a few lengths, the same buffers are reused from the second window of each length on, and none is
+// destroyed. Padding costs Chrome about 20% in speed, so the published builds don't pad (README, "Fixed window
+// lengths").
 //
 // The padding doesn't change any score. Training pads the same way (train.encode: right-padded with token 0), and
 // the model is causal, so a real token's hidden state never sees the pads after it; the token head reads only

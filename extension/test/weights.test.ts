@@ -342,7 +342,7 @@ describe("VerifiedCache", () => {
   });
 
   it("reads a byte stream into one buffer it hands back, not a new one per piece", async () => {
-    // a body that, like Safari's and Chrome's fetch, is a byte stream: it fills the reader's buffer in pieces
+    // a body that, like Chrome's fetch, is a byte stream: it fills the reader's buffer in pieces
     const b = bytes(3_000_000, 5);
     const given: number[] = [];
     let at = 0;
