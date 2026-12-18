@@ -26,9 +26,9 @@ It labels posts, comments and documents that read as AI-written and highlights t
 
 ## Quickstart
 
-1. **Install the extension** from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) on a computer with a GPU (see
+1. **Install the extension** from the [Chrome Web Store](https://chromewebstore.google.com/detail/cpgmmackaikogdhgkmangkfmlnepbcpg) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/authentic-detect-ai-text/) on a computer with a GPU (see
    [extension/README.md](extension/README.md)). It's a ~1 GB download, with the model included.
-   Chrome's install dialog lists the sites it will read: Facebook, GitHub, LinkedIn, Medium, Notion,
+   The browser's install dialog lists the sites where it is initially enabled (you can add or remove from this set): Facebook, GitHub, LinkedIn, Medium, Notion,
    Reddit, Substack, Threads, and X.
 3. **Open a page with posts or articles** on one of those sites. While the model loads onto your GPU, labels say
    "Loading model" (a few seconds, once per browser session). Then each post or section of 75 words or more gets a
@@ -74,7 +74,7 @@ drafts, text that AI edited many times over, and short text (there is no verdict
 
 | To… | See |
 |---|---|
-| Install the extension, or build and run it yourself (Chrome, Firefox and Edge) | [extension/README.md](extension/README.md) |
+| Install the browser extension, or build and run it yourself (Chrome, Firefox and Edge) | [extension/README.md](extension/README.md) |
 | Read about the model, its results and its limits | [docs/model-card.md](docs/model-card.md) |
 | Run the model as a local server (Apple silicon) | [docs/model-card.md](docs/model-card.md#how-to-use-it) |
 | Rebuild the training data | [docs/data.md](docs/data.md) |
@@ -83,7 +83,7 @@ drafts, text that AI edited many times over, and short text (there is no verdict
 | Compile the model for WebGPU | [tools/mlc/README.md](tools/mlc/README.md) |
 | Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-The modeling code is in `src/authentic/` (data, model, eval, detectors, server, viewer), and the extension is in
+The modeling code is in `src/authentic/` (data, model, eval, detectors, server, viewer), and the browser extension is in
 `extension/`.
 
 ## License
