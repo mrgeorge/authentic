@@ -15,7 +15,7 @@ The badge follows the server (`authentic.server`): the run's calibrated bands (`
 when it has them, else one 1%-FPR threshold: the stored one (`authentic.server.thresholds`) or, failing that, the
 1%-FPR rule (`model.calibration.upper_threshold`) on the run's validation humans.
 
-Token-head output, per raw word of the text as shown: the spans the server returns (smoothed 3-class runs,
+Token-head output, per raw word of the text as shown: the spans the server returns (3-class runs voted by sentence,
 `server.verdict.spans_from_word_probs`) and each word's class probabilities (for the heat view). From
 `runs/viewer/spans/<set>/<run>.pkl` (scored by the viewer), else the span evaluation's caches in `runs/spans/`
 (val splices and polished drafts, test splices, AITDNA), mapped onto the text the way the server does.
@@ -395,7 +395,7 @@ def word_view(raw: str, normalize, tok_probs: np.ndarray, offsets: np.ndarray) -
     probs = raw_word_probs(
         len(words), norm_words, to_raw, tok_probs, offsets[:, 0], offsets[:, 1]
     )
-    spans = [s.model_dump() for s in spans_from_word_probs(words, probs, min_run=3)]
+    spans = [s.model_dump() for s in spans_from_word_probs(raw, words, probs)]
     heat = [
         [a, b, None, None]
         if np.isnan(p).any()

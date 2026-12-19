@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonical2, canonical3, foldLookalikes } from "../src/engine/canon2";
 import { band, bucketFor, engineInfo, firstWords, readBands, runText, scaleP, scoreText, V1F_WEBGPU, type CalibrationFile, type Runner } from "../src/engine/score";
-import { alignWords, mapTokenSpans, nWords, opcodes, strength, verdict, windows, wordOffsets, type Range } from "../src/engine/spans";
+import { alignWords, mapTokenSpans, nWords, opcodes, sentenceIds, strength, verdict, windows, wordOffsets, type Range } from "../src/engine/spans";
 import { surprisalFeatures } from "../src/engine/surprisal";
 import { QwenTokenizer } from "../src/engine/tokenizer";
 
@@ -20,6 +20,7 @@ interface Case {
   raw_words: Range[];
   norm_words: Range[];
   to_raw: number[];
+  sentence_ids: number[];
   tok_probs?: number[];
   spans?: { start: number; end: number; cls: string; confidence: number }[];
 }
@@ -93,6 +94,10 @@ describe("words and alignment", () => {
 });
 
 describe("spans", () => {
+  it("split sentences as Python does", () => {
+    for (const c of fx.cases) expect(sentenceIds(c.raw, wordOffsets(c.raw)), show(c.raw)).toEqual(c.sentence_ids);
+  });
+
   it("map token probabilities to the same raw-text spans", () => {
     for (const c of fx.cases.filter((c) => c.tok_probs)) {
       // confidence is a mean rounded to 4 places; numpy sums in a different order, so allow one unit of rounding

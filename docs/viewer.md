@@ -48,7 +48,7 @@ filters and example, so a view can be bookmarked.
     `authentic.server.thresholds`, or computed from its scores on the val humans);
   - P(AI) (temperature-scaled under bands, with the raw score), involvement, the length bucket and its edges, and
     whether the badge is right;
-  - the token head's output: the server's smoothed spans, as the extension highlights them, or (Heat, h) each
+  - the token head's output: the server's spans (voted by sentence, then short runs folded), as the extension highlights them, or (Heat, h) each
     word shaded by P(not human), unsmoothed.
 - **Split** shows the truth and every run side by side. **Single** (s) shows one text, and 1–9 switch overlays.
 - **Note:** a free-text note and tags per example, saved when you leave the box, in `runs/viewer/notes.json`.

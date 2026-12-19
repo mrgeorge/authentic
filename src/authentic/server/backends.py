@@ -33,9 +33,11 @@ from authentic.server.calibration import Bucket, Calibration
 from authentic.server.schema import OperatingPoint, ScoreItem, ScoreResult, Span
 from authentic.server.thresholds import StoredThreshold, check_matches, lookup
 from authentic.server.verdict import (
+    MIN_RUN,
     MIXED_INVOLVEMENT,
     band_verdict,
     enough_signal,
+    sentence_ids,
     spans_from_word_probs,
     strength,
     verdict,
@@ -80,22 +82,6 @@ def guard_gpu(run: Callable[..., subprocess.CompletedProcess] | None = None) -> 
 
 
 # ------------------------------------------------------------------------------------------------ stub
-
-
-_SENTENCE_END = re.compile(r"[.!?][\"'”’)\]]*$")
-
-
-def sentence_ids(text: str, words: list[tuple[int, int]]) -> list[int]:
-    """A sentence id per word: a new sentence starts after a word ending in . ! ? or across a line break."""
-    ids, cur = [], 0
-    for i, (a, b) in enumerate(words):
-        if i and (
-            _SENTENCE_END.search(text[words[i - 1][0] : words[i - 1][1]])
-            or "\n" in text[words[i - 1][1] : a]
-        ):
-            cur += 1
-        ids.append(cur)
-    return ids
 
 
 class StubBackend:
@@ -181,7 +167,7 @@ class StubBackend:
         return (
             round(p, 4),
             round(inv, 4),
-            spans_from_word_probs(words, probs, min_run=1),
+            spans_from_word_probs(text, words, probs, min_run=1),
         )
 
 
@@ -229,7 +215,7 @@ def map_token_spans(
     normalize,
     tok_probs: np.ndarray,
     offsets: np.ndarray,
-    min_run: int = 3,
+    min_run: int = MIN_RUN,
 ) -> list[Span]:
     """Spans in raw-text offsets from token-head output on `normalize(raw_text)`."""
     from authentic.eval.spans import align_words
@@ -239,7 +225,7 @@ def map_token_spans(
     probs = raw_word_probs(
         len(raw_words), norm_words, to_raw, tok_probs, offsets[:, 0], offsets[:, 1]
     )
-    return spans_from_word_probs(raw_words, probs, min_run=min_run)
+    return spans_from_word_probs(raw_text, raw_words, probs, min_run=min_run)
 
 
 def backend_windows() -> tuple[int, int]:
