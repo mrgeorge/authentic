@@ -23,7 +23,7 @@ from tokenizers import Tokenizer
 from authentic.data.canonical import _LOOKALIKE, canonical2, canonical3
 from authentic.eval.spans import align_words
 from authentic.server.backends import map_token_spans
-from authentic.server.verdict import strength, verdict, word_offsets
+from authentic.server.verdict import sentence_ids, strength, verdict, word_offsets
 
 OUT = Path(__file__).resolve().parents[1] / "test" / "fixtures" / "engine-parity.json"
 
@@ -106,6 +106,13 @@ HOMOGLYPH = [
     "One m\u0456xed word only, the rest is plain English text.",
     "\u0391\u0392\u0395 caps: TH\u0395 \u039cAN \u0391ND TH\u0395 \u0392OAT, with caf\u0435\u0301 and \u043e\u0308 marks, w\u043erd_2 and x\u0443\u0437.",
     "Greek words \u03ba\u03b1\u03b9 \u03bf \u03b1\u03bd\u03b8\u03c1\u03c9\u03c0\u03bf\u03c2 next to \u03bfn \u03b1nd \u03b9t \u03b1nd k\u03b1t.",
+]
+
+# Sentence ends for the sentence vote: closing quotes and brackets, ellipses, decimals, abbreviations, line breaks.
+SENTENCES = [
+    "He said \u201cstop.\u201d Then he left! Did he? (Yes.) [No.] \u2018Fine.\u2019 Ok\u2026 maybe 3.5 times e.g. here",
+    "A heading\nThe first line ends here.\r\nWindows line?\n\nNew paragraph!\u2028Line separator. \"Quoted.\" 'Single.'",
+    "Trailing marks?!.. and !!! alone ! and ?) and .) and .] and .\u201d\u2019 then the end.",
 ]
 
 
@@ -213,6 +220,7 @@ def main() -> None:
     texts += HOMOGLYPH
     texts += [attack(arng, fuzz(arng, arng.randint(5, 40))) for _ in range(60)]
     texts += [attack(arng, long_text(arng, n)) for n in (90, 500)]
+    texts += SENTENCES
 
     cases = []
     for raw in texts:
@@ -231,6 +239,7 @@ def main() -> None:
             "raw_words": [[ru[s], ru[e]] for s, e in raw_words],
             "norm_words": [[cu[s], cu[e]] for s, e in norm_words],
             "to_raw": to_raw.tolist(),
+            "sentence_ids": sentence_ids(raw, raw_words),
         }
         if enc.ids:
             probs = token_probs(nrng, len(enc.ids))

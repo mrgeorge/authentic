@@ -17,6 +17,9 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 - **No more Safari zip.** Releases no longer include the experimental Safari build, which is no longer made. Safari
   takes extensions only inside a signed macOS app, which needs Apple's paid developer program. Chrome, Firefox and
   Edge are unchanged.
+- **Highlights follow sentences.** Highlights now cover whole sentences: each sentence takes the class its words
+  lean toward on average, and stretches under 8 words join their neighbor. Scattered highlights of a few words are
+  gone, and texts written by a person show stray highlights about half as often. Verdicts and scores are unchanged.
 
 ## 0.3.22 (2026-12-17)
 

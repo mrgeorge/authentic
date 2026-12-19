@@ -9,6 +9,9 @@ import { canonical3, pySplit, PY_WS } from "./canon2";
 export const CLASSES: SpanClass[] = ["human", "ai_assisted", "ai_generated"];
 export const MIN_WORDS = 75; // src/authentic/server/schema.py
 export const MIXED_INVOLVEMENT = 0.5;
+export const MIN_RUN = 8; // verdict.MIN_RUN: runs shorter than this fold after the sentence vote
+// verdict.SENTENCE_END: a sentence ends after a word ending in . ! or ? (closing quotes and brackets allowed)
+const SENTENCE_END = /[.!?]["'\u201d\u2019)\]]*$/u;
 const WORD = new RegExp(`[^${PY_WS}]+`, "gu");
 const NON_WORD = /[^\p{L}\p{N}_]+/gu; // Python's \W
 
@@ -185,6 +188,31 @@ function runs(labels: number[]): [number, number, number][] {
   return out;
 }
 
+/** sentence_ids: a sentence number per word; a new sentence starts after a word ending in . ! or ?, or across a line break. */
+export function sentenceIds(text: string, words: Range[]): number[] {
+  let cur = 0;
+  return words.map(([a], i) => {
+    if (i) {
+      const [pa, pb] = words[i - 1];
+      if (SENTENCE_END.test(text.slice(pa, pb)) || text.slice(pb, a).includes("\n")) cur++;
+    }
+    return cur;
+  });
+}
+
+/** sentence_vote: each word gets its sentence's mean class probabilities (summed in word order). */
+export function sentenceVote(probs: Float64Array[], ids: number[]): Float64Array[] {
+  const n = ids.length ? ids[ids.length - 1] + 1 : 0;
+  const sums = Array.from({ length: n }, () => new Float64Array(3));
+  const counts = new Float64Array(n);
+  ids.forEach((s, i) => {
+    for (let c = 0; c < 3; c++) sums[s][c] += probs[i][c];
+    counts[s]++;
+  });
+  const means = sums.map((row, s) => row.map((v) => v / counts[s]));
+  return ids.map((s) => means[s]);
+}
+
 /** smooth: fold runs shorter than `minRun` words into their longer neighbour, shortest (then first) first. */
 export function smooth(labels: number[], minRun: number): number[] {
   const out = [...labels];
@@ -200,8 +228,9 @@ export function smooth(labels: number[], minRun: number): number[] {
   }
 }
 
-/** spans_from_word_probs: each word takes its most likely class (unscored words their nearest scored neighbour's). */
-export function spansFromWordProbs(words: Range[], probs: Float64Array[], minRun = 3): Span[] {
+/** spans_from_word_probs: unscored words take their nearest scored neighbour's probabilities; each sentence takes the
+ * most likely class of its words' mean probabilities; runs shorter than `minRun` words fold into a neighbour. */
+export function spansFromWordProbs(text: string, words: Range[], probs: Float64Array[], minRun = MIN_RUN): Span[] {
   const ok = probs.map((p) => !p.some(Number.isNaN));
   const idx = ok.flatMap((v, i) => (v ? [i] : []));
   if (!idx.length) return [];
@@ -211,7 +240,7 @@ export function spansFromWordProbs(words: Range[], probs: Float64Array[], minRun
     return probs[best];
   });
   const argmax = (p: Float64Array) => (p[1] > p[0] ? (p[2] > p[1] ? 2 : 1) : p[2] > p[0] ? 2 : 0);
-  const labels = smooth(filled.map(argmax), minRun);
+  const labels = smooth(sentenceVote(filled, sentenceIds(text, words)).map(argmax), minRun);
   return runs(labels).map(([lab, a, b]) => {
     let s = 0;
     for (let i = a; i < b; i++) s += filled[i][lab];
@@ -220,10 +249,10 @@ export function spansFromWordProbs(words: Range[], probs: Float64Array[], minRun
 }
 
 /** map_token_spans: spans in raw-text offsets from token-head probabilities on canonical3(raw). */
-export function mapTokenSpans(raw: string, tokProbs: Float64Array, offsets: Range[], minRun = 3): Span[] {
+export function mapTokenSpans(raw: string, tokProbs: Float64Array, offsets: Range[], minRun = MIN_RUN): Span[] {
   const rawWords = wordOffsets(raw);
   const { words, toRaw } = alignWords(raw, rawWords);
-  return spansFromWordProbs(rawWords, rawWordProbs(rawWords.length, words, toRaw, tokProbs, offsets), minRun);
+  return spansFromWordProbs(raw, rawWords, rawWordProbs(rawWords.length, words, toRaw, tokProbs, offsets), minRun);
 }
 
 /** train.windows: [start, end) token windows every `stride` tokens, the last one flush with the end. */
