@@ -14,12 +14,15 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+## 0.3.23 (2026-12-19)
+
 - **No more Safari zip.** Releases no longer include the experimental Safari build, which is no longer made. Safari
   takes extensions only inside a signed macOS app, which needs Apple's paid developer program. Chrome, Firefox and
   Edge are unchanged.
 - **Highlights follow sentences.** Highlights now cover whole sentences: each sentence takes the class its words
   lean toward on average, and stretches under 8 words join their neighbor. Scattered highlights of a few words are
-  gone, and texts written by a person show stray highlights about half as often. Verdicts and scores are unchanged.
+  gone, and texts written by a person show stray highlights less than half as often. The cost: a short AI passage
+  that the model is unsure about is now more often left unmarked. Verdicts and scores are unchanged.
 
 ## 0.3.22 (2026-12-17)
 
