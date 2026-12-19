@@ -22,6 +22,8 @@ from authentic.server.thresholds import (
 )
 from authentic.server.verdict import (
     band_verdict,
+    sentence_ids,
+    sentence_vote,
     smooth,
     spans_from_word_probs,
     strength,
@@ -766,8 +768,45 @@ def test_raw_word_probs_averages_normalized_words_per_raw_word():
 def test_smoothing_folds_short_runs_into_longer_neighbours():
     assert smooth([0, 0, 0, 2, 0, 0, 0, 2, 2, 2, 2], 3) == [0] * 7 + [2] * 4
     assert smooth([1, 1], 3) == [1, 1]
-    words = [(0, 1), (2, 3), (4, 5)]
-    spans = spans_from_word_probs(
-        words, np.array([[0.9, 0, 0.1], [0.2, 0, 0.8], [0.9, 0, 0.1]]), min_run=1
+
+
+def test_sentence_ids_split_after_end_punctuation_and_line_breaks():
+    text = (
+        "One two. Three \u201cfour!\u201d Five (six?) seven\nEight 3.5 nine\u2026 ten"
     )
-    assert [s.cls for s in spans] == ["human", "ai_generated", "human"]
+    words = word_offsets(text)
+    assert sentence_ids(text, words) == [0, 0, 1, 1, 2, 2, 3, 4, 4, 4, 4]
+    assert sentence_ids("", []) == []
+
+
+def test_sentence_vote_averages_each_sentence():
+    probs = np.array([[0.9, 0, 0.1], [0.3, 0, 0.7], [0.2, 0, 0.8], [0.6, 0.4, 0]])
+    got = sentence_vote(probs, [0, 0, 0, 1])
+    assert np.allclose(got[:3], [1.4 / 3, 0, 1.6 / 3])
+    assert np.allclose(got[3], [0.6, 0.4, 0])
+
+
+def test_spans_vote_by_sentence_then_fold():
+    text = "Aa bb cc dd. Ee ff gg hh."
+    words = word_offsets(text)
+    # one word of the first sentence looks AI; the second sentence leans AI on average but not on every word
+    probs = np.array(
+        [[0.9, 0, 0.1], [0.2, 0, 0.8], [0.9, 0, 0.1], [0.9, 0, 0.1]]
+        + [[0.6, 0, 0.4], [0.1, 0, 0.9], [0.1, 0, 0.9], [0.6, 0, 0.4]]
+    )
+    spans = spans_from_word_probs(text, words, probs, min_run=1)
+    assert [(s.cls, text[s.start : s.end]) for s in spans] == [
+        ("human", "Aa bb cc dd."),
+        ("ai_generated", "Ee ff gg hh."),
+    ]
+    assert spans[1].confidence == pytest.approx(0.65)
+    # a sentence shorter than min_run folds into its longer neighbour
+    text = "Aa bb cc dd ee ff. Gg. Hh ii jj kk ll."
+    words = word_offsets(text)
+    probs = np.array([[0.9, 0, 0.1]] * 6 + [[0.1, 0, 0.9]] + [[0.9, 0, 0.1]] * 5)
+    assert [s.cls for s in spans_from_word_probs(text, words, probs, min_run=1)] == [
+        "human",
+        "ai_generated",
+        "human",
+    ]
+    assert [s.cls for s in spans_from_word_probs(text, words, probs)] == ["human"]

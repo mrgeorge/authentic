@@ -392,7 +392,9 @@ certification notes and the privacy policy's Edge paragraph. Publishing on Edge 
   contradict the label.
 - **Highlights** appear when you click a badge, or all the time with "Always show highlights" (under Advanced in
   the options page). Purple marks text that reads as AI-generated and amber marks AI-assisted (edited or
-  polished). Human-written text is left unmarked. They're drawn with the CSS Custom Highlight API, so the page's
+  polished). Human-written text is left unmarked. They cover whole sentences: each sentence takes the class its
+  words lean toward on average, and stretches under 8 words join their neighbor (`verdict.spans_from_word_probs`).
+  They show whatever the verdict, so a text that reads as human can still have a highlighted passage. They're drawn with the CSS Custom Highlight API, so the page's
   own DOM is never changed.
 - **Activity** is in the options page ("Activity and settings" in the popup). It shows how many texts and words
   were read, and what share of the scored ones fell in each verdict. You can choose the last hour, today or the
