@@ -6,15 +6,15 @@ requires-python = ">=3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = [
-    "anthropic>=2.20.0",
+    "anthropic>=2.23.0",
     "emoji>=2.16.0",
-    "fastapi>=0.167.0",
-    "google-genai>=3.9.0",
-    "huggingface-hub>=2.7.0",
-    "mlx>=0.32.5",
+    "fastapi>=0.168.3",
+    "google-genai>=3.12.0",
+    "huggingface-hub>=2.8.0",
+    "mlx>=0.33.0",
     "mlx-lm>=0.32.2",
     "numpy>=2.5.5",
-    "openai>=3.66.0",
+    "openai>=3.74.0",
     "pandas>=3.1.2",
     "protobuf>=7.37.0",
     "pyarrow>=26.0.1",
@@ -22,21 +22,21 @@ dependencies = [
     "scipy>=1.18.1",
     "sentencepiece>=0.2.3",
     "torch>=2.15.0",
-    "tqdm>=4.70.1",
+    "tqdm>=4.70.2",
     "trackio>=0.47.0",
     "transformers>=5.27.1",
-    "uvicorn>=0.56.0",
+    "uvicorn>=0.58.0",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.14,<0.14.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 # CI's environment on Linux, instead of dev (`uv sync --no-default-groups --group ci`): dev's tools, mlx's CPU
 # backend, which mlx needs there to import, and torch's CPU-only build in place of PyPI's, which brings ~4 GB of
@@ -45,7 +45,7 @@ ci = [
     "httpx>=0.29.0",
     "mlx[cpu]",
     "pytest>=9.2.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
     "torch",
 ]
 
