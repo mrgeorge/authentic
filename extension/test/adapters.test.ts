@@ -530,6 +530,13 @@ describe("X adapter", () => {
     expect(pickAdapter(d, "127.0.0.1")).toBe(x); // the older markup's test ids
     expect(texts(d, x).map((t) => t.split(" ")[0])).toEqual(["first", "inner", "old"]);
   });
+
+  it("on a post's own page, which has no name row, puts the chip on the name's line", () => {
+    const d = load("x-post.html");
+    const [main, reply] = x.find(d).map((u) => u.inline!() as Element);
+    expect(main.id).toBe("name-line");
+    expect(reply.className).toBe("x-middot-group");
+  });
 });
 
 describe("Threads adapter", () => {
