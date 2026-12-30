@@ -226,7 +226,7 @@ export class Overlay {
   /** Whether a mutation record is only our own chips coming or going. */
   ownMutation(r: MutationRecord): boolean {
     if (this.host.contains(r.target)) return true;
-    const ours = (n: Node) => n.nodeName.toLowerCase() === CHIP_TAG;
+    const ours = (n: Node) => n === this.host || n.nodeName.toLowerCase() === CHIP_TAG;
     const nodes = [...r.addedNodes, ...r.removedNodes];
     return r.type === "childList" && nodes.length > 0 && nodes.every(ours);
   }
@@ -497,6 +497,9 @@ export class Overlay {
   }
 
   private position() {
+    // Put the layer back if the page removed it. X's React app owns the whole document, and drops what it doesn't
+    // know under <html> as it starts, after this script has run (seen on 2026-12-30).
+    if (!this.host.isConnected) document.documentElement.appendChild(this.host);
     const W = innerWidth, H = innerHeight;
     this.headers.clear();
     for (const v of this.views.values()) {

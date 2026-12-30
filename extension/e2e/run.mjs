@@ -399,6 +399,29 @@ await check("a live blog: each post its own text, a short one marked too short, 
   await setSettings({ port: PROXY, sites: { "127.0.0.1": true } });
 });
 
+console.log("X post page");
+await check("a post's own page: chip on the name's line, and its card opens after the page drops our layer", async () => {
+  await setSettings({ port: PROXY, sites: { "127.0.0.1": true, "x.com": true } });
+  const p = await context.newPage();
+  // the fixture under X's own address, since the adapter knows this markup by hostname; nothing reaches x.com
+  await p.route("https://x.com/**", (r) =>
+    r.fulfill({ contentType: "text/html", body: readFileSync(new URL("../fixtures/x-post.html", import.meta.url), "utf8") }));
+  await p.goto("https://x.com/ana/status/1");
+  await waitCount(p.locator("#name-line authentic-chip .badge:is(.ai, .mixed, .unsure, .human)"), (n) => n === 1, "the chip");
+  await p.evaluate(() => document.querySelector("authentic-overlay").remove()); // what X's React app does as it starts
+  await p.locator("#name-line authentic-chip .badge").click();
+  await p.locator("authentic-overlay .card").first().waitFor({ state: "visible", timeout: 3000 });
+  await p.screenshot({ path: join(out, "x-post.png") });
+  await p.close();
+});
+await check("a floating badge comes back after the page drops our layer", async () => {
+  const p = await open("article.html");
+  await waitCount(done(p), (n) => n === 1, "the article badge");
+  await p.evaluate(() => document.querySelector("authentic-overlay").remove());
+  await waitCount(done(p), (n) => n === 1, "the badge again", 3000);
+  await p.close();
+});
+
 console.log("back/forward cache");
 await check("leaving a page into the back/forward cache and coming back: no errors, badges still there", async () => {
   const logged = [];

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Fixture: X post page</title>
+<!-- Synthetic. The shape of a post's own page on X, logged out (checked 2026-12-30): the main post's name and handle
+     are on two lines with no .x-middot-group; the replies have one. The people and text are invented. -->
+<style>
+  body { margin: 0; font: 17px/1.45 system-ui, sans-serif; color: #eee; background: #000; }
+  main { width: 600px; margin: 0 auto; padding: 16px; }
+  a { color: inherit; text-decoration: none; }
+  .head { display: flex; gap: 8px; margin-bottom: 12px; }
+  .avatar { display: block; width: 40px; height: 40px; border-radius: 50%; background: #456; }
+  .names { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: 15px; }
+  .line { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+  .handle, .x-middot-group { color: #888; }
+  .text { white-space: pre-wrap; }
+  article { border-bottom: 1px solid #333; padding: 12px 0; }
+</style>
+</head>
+<body>
+<main><ul style="list-style: none; padding: 0">
+<li><article>
+  <div class="head">
+    <a href="/ana"><span class="avatar"></span></a>
+    <div class="names">
+      <span class="line" id="name-line"><a href="/ana"><b>Ana Example</b></a><svg width="15" height="15"><circle cx="7" cy="7" r="6" fill="#39f"/></svg></span>
+      <span class="line"><a href="/ana"><span class="handle" dir="ltr">@ana</span></a></span>
+    </div>
+  </div>
+  <div class="text" dir="auto" lang="en"><span>The ferry now leaves at ten past the hour instead of on it.
+
+Nobody announced this. I found out by standing on the dock with a coffee, watching an empty berth, next to a man who had clearly made the same mistake before.
+
+He said the old timetable was printed in 2011 and that the crew stopped following it some years ago. The tide decides, more or less, and the captain writes the real times on a whiteboard inside the ticket office, where you can only read them once the office is open.
+
+It opens when the ferry arrives.</span></div>
+  <div><a href="/ana/status/1">2:47 PM · Dec 29, 2026</a></div>
+</article></li>
+<li><article role="none">
+  <div class="x-middot-group"><a href="/ben"><b>Ben Example</b></a> <a href="/ben">@ben</a> <a href="/ben/status/2">21h</a></div>
+  <div class="text" dir="auto" lang="en"><span>This is the best thing I have read all week.</span></div>
+</article></li>
+</ul></main>
+</body>
+</html>

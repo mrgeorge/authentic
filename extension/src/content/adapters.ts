@@ -187,14 +187,30 @@ function layoutChildren(el: Element): Element[] {
 // Two markups. The one served logged out on 2026-12-02 uses utility classes and no test ids: each post is an
 // <article>, its text a <div dir="auto" lang="…">, and the name row a ".x-middot-group". The older one (still
 // what many logged-in timelines get) has article[data-testid="tweet"], [data-testid="tweetText"] and
-// [data-testid="User-Name"]. Every post is read: the timeline, profiles, a thread's replies, and a quoted post
-// on its own. Long posts and X's long-form articles are the ones with enough words for a verdict.
+// [data-testid="User-Name"]. On a post's own page (/status/…, checked logged out on 2026-12-30) the main post has no
+// ".x-middot-group": the name and the handle are two lines, so the chip ends the name's line.
+// Every post is read: the timeline, profiles, a thread's replies, and a quoted post on its own. Long posts and X's
+// long-form articles are the ones with enough words for a verdict.
 
 const X_POST = 'article[data-testid="tweet"], article';
 const X_NAME_ROW = '[data-testid="User-Name"], .x-middot-group';
 const X_TEXT =
   '[data-testid="tweetText"], [data-testid="twitterArticleRichTextView"], [data-testid="longformRichTextComponent"], ' +
   'div[dir="auto"][lang]';
+
+/** The line with the author's name, for a post with no name row: the parent of the last profile link before the
+ * text that isn't an @handle (the avatar's link has no text, and "Name reposted" comes before the name). */
+function xNameLine(post: Element, text: Element): Element | null {
+  const links = [...post.querySelectorAll('a[href^="/"]')].filter(
+    (a) =>
+      /^\/\w+$/.test(a.getAttribute("href")!) &&
+      /^[^@]/.test(a.textContent?.trim() ?? "") &&
+      a.closest(X_POST) === post &&
+      !text.contains(a) &&
+      a.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  return links.at(-1)?.parentElement ?? null;
+}
 
 export const x: Adapter = {
   name: "x",
@@ -211,7 +227,8 @@ export const x: Adapter = {
       quietShort: true,
       inline: () => {
         const post = t.closest(X_POST);
-        return [...(post?.querySelectorAll(X_NAME_ROW) ?? [])].find((r) => r.closest(X_POST) === post) ?? null;
+        if (!post) return null;
+        return [...post.querySelectorAll(X_NAME_ROW)].find((r) => r.closest(X_POST) === post) ?? xNameLine(post, t);
       },
     }));
   },

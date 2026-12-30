@@ -14,6 +14,10 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+- **X.** A post opened on its own page while logged out now gets its badge, next to the author's name. It had none:
+  X's page removed the extension's layer as it loaded. On any site that does this, floating badges and cards now
+  come back.
+
 ## 0.3.23 (2026-12-19)
 
 - **No more Safari zip.** Releases no longer include the experimental Safari build, which is no longer made. Safari
