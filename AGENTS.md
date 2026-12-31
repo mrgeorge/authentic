@@ -35,7 +35,7 @@ make lint                               # ruff check and ruff format --check
 make format                             # ruff format
 cd extension && npm ci                  # Node 22+
 cd extension && npm run typecheck && npm test
-cd extension && npm run e2e             # builds, then headless Chromium against a stub server (npx playwright install chromium once)
+cd extension && npm run e2e             # builds, then headless Chromium against a stub server (npm run browsers once)
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux for every pull request and push to `main`. It installs

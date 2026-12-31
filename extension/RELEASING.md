@@ -61,7 +61,8 @@ npm run release -- publish 0.3.21
 
 `publish` checks that `origin/main` is at that version and has its changelog entry, then:
 
-1. checks out `origin/main` into a throwaway worktree and runs `npm ci` there;
+1. checks out `origin/main` into a throwaway worktree, runs `npm ci` there, and installs the Chromium its smoke
+   tests need (`npm run browsers`);
 2. builds the Chrome store package (weights inside), Firefox, Edge and the Firefox source archive;
 3. runs the smoke tests that need no GPU (`e2e/share-smoke.mjs` on the Chrome and Edge builds, `web-ext lint` on
    Firefox's) and checks every package's manifest says the version;
