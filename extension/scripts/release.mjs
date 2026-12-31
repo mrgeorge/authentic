@@ -148,6 +148,9 @@ async function publish(version, { smoke = true, dryRun = false } = {}) {
   try {
     const dir = join(wt, "extension");
     run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: dir });
+    // The smoke tests' Chromium, at the version this commit's Playwright wants: an update to it would otherwise fail
+    // them after the builds, as it did for 0.3.24. Quick when that version is already there.
+    if (smoke) run("npm", ["run", "browsers"], { cwd: dir });
     const env = { ...process.env, AUTHENTIC_TVMJS: inputs.AUTHENTIC_TVMJS, AUTHENTIC_MLC_WASM: inputs.AUTHENTIC_MLC_WASM };
     const build = (extra) => run("node", ["build.mjs", "--zip"], { cwd: dir, env: { ...env, ...extra } });
     build({ AUTHENTIC_FLAVOR: "share", AUTHENTIC_MLC_WEIGHTS: inputs.AUTHENTIC_MLC_WEIGHTS });

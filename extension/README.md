@@ -459,6 +459,8 @@ parity texts and any extra texts you pass through the engine directly, and write
 - `npm test`: 35 unit tests (vitest + jsdom) covering the adapters on the fixtures, text extraction,
   offset-to-Range mapping (including a randomized check), the scheduler and the wording guardrails.
 - `npm run e2e`: builds, then loads `dist/` into headless Chromium (Playwright; run
-  `npx playwright install chromium` once). It drives the fixtures against a stub server on port 8798, through
-  a proxy that records every batch. 31 checks, with screenshots in `e2e/out/`.
+  `npm run browsers` once, and again after a Playwright update). It drives the fixtures against a stub server on port
+  8798, through a proxy that records every batch, with screenshots in `e2e/out/`. Every checkout on the computer
+  shares one browser cache. Use that script rather than `npx playwright install`, which deletes the versions it
+  thinks no checkout needs, and so can break the tests in another worktree. Old versions stay until you delete them.
 - `uv run pytest`: the server's tests (stub, schema, origins, GPU guard, offset mapping).
