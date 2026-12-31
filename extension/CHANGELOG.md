@@ -14,6 +14,8 @@ and Firefox Add-ons had 0.3.18; 0.3.19 never reached a store.
 
 ## Pending next release
 
+## 0.3.24 (2026-12-31)
+
 - **X.** A post opened on its own page while logged out now gets its badge, next to the author's name. It had none:
   X's page removed the extension's layer as it loaded. On any site that does this, floating badges and cards now
   come back.
